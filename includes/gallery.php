@@ -43,28 +43,36 @@ function find_gallery_photo(int $id): ?array
     return $row ?: null;
 }
 
+/** Highest pin slot for public gallery (spots 1–N). */
+function gallery_max_spot(): int
+{
+    return 8;
+}
+
 function gallery_order_sql(): string
 {
     if (!column_exists(db(), 'gallery', 'display_order')) {
         return 'id DESC';
     }
-    // Featured slots 1–3 first, then newest uploads.
-    return '(CASE WHEN display_order BETWEEN 1 AND 3 THEN display_order ELSE 999 END) ASC, id DESC';
+    $max = gallery_max_spot();
+    // Featured slots 1–N first, then newest uploads.
+    return '(CASE WHEN display_order BETWEEN 1 AND ' . $max . ' THEN display_order ELSE 999 END) ASC, id DESC';
 }
 
 function gallery_display_order(array $row): int
 {
     $order = (int) ($row['display_order'] ?? 0);
-    return ($order >= 1 && $order <= 3) ? $order : 0;
+    $max = gallery_max_spot();
+    return ($order >= 1 && $order <= $max) ? $order : 0;
 }
 
-/** Pin a photo into homepage/gallery slots 1–3, or clear with 0. */
+/** Pin a photo into homepage/gallery slots 1–N, or clear with 0. */
 function set_gallery_display_order(int $id, int $order): void
 {
     if ($id < 1 || !table_exists(db(), 'gallery') || !column_exists(db(), 'gallery', 'display_order')) {
         throw new InvalidArgumentException('Photo ordering is not available yet.');
     }
-    $order = max(0, min(3, $order));
+    $order = max(0, min(gallery_max_spot(), $order));
     $row = find_gallery_photo($id);
     if (!$row) {
         throw new InvalidArgumentException('Photo not found.');

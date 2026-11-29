@@ -65,9 +65,10 @@ if (is_post()) {
             $id = request_int('id');
             $order = (int) posted('display_order');
             set_gallery_display_order($id, $order);
-            log_audit('gallery.order', 'gallery', $id, 'order ' . max(0, min(3, $order)));
-            flash_set('success', $order >= 1 && $order <= 3
-                ? ('Photo set as gallery spot #' . $order . '.')
+            $spot = max(0, min(gallery_max_spot(), $order));
+            log_audit('gallery.order', 'gallery', $id, 'order ' . $spot);
+            flash_set('success', $spot >= 1
+                ? ('Photo set as gallery spot #' . $spot . '.')
                 : 'Photo removed from the top spots.');
         } elseif (posted('action') === 'date') {
             require_permission('gallery.edit');
@@ -265,7 +266,7 @@ if (is_post()) {
             if ($errors !== []) {
                 $message .= ' Some files could not be uploaded. ' . $errors[0];
             }
-            $message .= ' Newest photos appear first. Set Spot 1–3 on a card to pin it at the front of the public gallery.';
+            $message .= ' Newest photos appear first. Set Spot 1–' . gallery_max_spot() . ' on a card to pin it at the front of the public gallery.';
             flash_set('success', $message);
         }
     } catch (InvalidArgumentException $e) {
@@ -282,8 +283,9 @@ if (is_post()) {
 
 $rows = db()->query('SELECT * FROM gallery ORDER BY ' . gallery_order_sql())->fetchAll();
 $calendarEvents = can('events.edit') ? event_options_for_album() : [];
+$galleryMaxSpot = gallery_max_spot();
 admin_header($edit ? 'Edit photo' : 'Gallery', 'gallery');
-admin_page_head('Photos stay class-only until you set Public website. Edit to change date or title — do not delete to update. Spot 1–3 pins photos at the front of the public gallery.');
+admin_page_head('Photos stay class-only until you set Public website. Edit to change date or title — do not delete to update. Spot 1–' . $galleryMaxSpot . ' pins photos at the front of the public gallery.');
 ?>
 
 <?php if ($edit): ?>
@@ -309,11 +311,11 @@ admin_page_head('Photos stay class-only until you set Public website. Edit to ch
                 <label for="display_order">Gallery spot</label>
                 <select id="display_order" name="display_order">
                     <option value="0"<?= gallery_display_order($edit) === 0 ? ' selected' : '' ?>>Normal order</option>
-                    <option value="1"<?= gallery_display_order($edit) === 1 ? ' selected' : '' ?>>Spot 1 (first)</option>
-                    <option value="2"<?= gallery_display_order($edit) === 2 ? ' selected' : '' ?>>Spot 2</option>
-                    <option value="3"<?= gallery_display_order($edit) === 3 ? ' selected' : '' ?>>Spot 3</option>
+                    <?php for ($spot = 1; $spot <= $galleryMaxSpot; $spot++): ?>
+                        <option value="<?= $spot ?>"<?= gallery_display_order($edit) === $spot ? ' selected' : '' ?>>Spot <?= $spot ?><?= $spot === 1 ? ' (first)' : '' ?></option>
+                    <?php endfor; ?>
                 </select>
-                <p class="muted">Only three photos can hold spots 1–3. Setting a new #1 moves the old #1 back to normal.</p>
+                <p class="muted">Only <?= (int) $galleryMaxSpot ?> photos can hold spots 1–<?= (int) $galleryMaxSpot ?>. Setting a new #1 moves the old #1 back to normal.</p>
             </div>
             <div class="form-group">
                 <label>Replace image</label>
@@ -438,9 +440,9 @@ $uploadTakenOn = (string) ($edit['taken_on'] ?? '');
                     <label>Spot</label>
                     <select name="display_order" data-autosubmit>
                         <option value="0"<?= gallery_display_order($row) === 0 ? ' selected' : '' ?>>Normal</option>
-                        <option value="1"<?= gallery_display_order($row) === 1 ? ' selected' : '' ?>>1</option>
-                        <option value="2"<?= gallery_display_order($row) === 2 ? ' selected' : '' ?>>2</option>
-                        <option value="3"<?= gallery_display_order($row) === 3 ? ' selected' : '' ?>>3</option>
+                        <?php for ($spot = 1; $spot <= $galleryMaxSpot; $spot++): ?>
+                            <option value="<?= $spot ?>"<?= gallery_display_order($row) === $spot ? ' selected' : '' ?>><?= $spot ?></option>
+                        <?php endfor; ?>
                     </select>
                 </form>
                 <form method="post" class="mosaic-policy">
