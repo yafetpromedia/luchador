@@ -60,6 +60,25 @@ if (is_post()) {
             db()->prepare('UPDATE gallery SET download_for = ? WHERE id = ?')->execute([$next, $id]);
             log_audit('gallery.download', 'gallery', $id, $row['title'] ?? '');
             flash_set('success', 'Download access updated.');
+        } elseif (posted('action') === 'order') {
+            require_permission('gallery.edit');
+            $id = request_int('id');
+            $order = (int) posted('display_order');
+            set_gallery_display_order($id, $order);
+            log_audit('gallery.order', 'gallery', $id, 'order ' . max(0, min(3, $order)));
+            flash_set('success', $order >= 1 && $order <= 3
+                ? ('Photo set as gallery spot #' . $order . '.')
+                : 'Photo removed from the top spots.');
+        } elseif (posted('action') === 'date') {
+            require_permission('gallery.edit');
+            $id = request_int('id');
+            $row = find_gallery_photo($id);
+            if (!$row) {
+                throw new InvalidArgumentException('Photo not found.');
+            }
+            update_gallery_taken_on($id, posted('taken_on'));
+            log_audit('gallery.date', 'gallery', $id, $row['title'] ?? '');
+            flash_set('success', 'Photo date updated.');
         } elseif (posted('action') === 'rotate') {
             require_permission('gallery.edit');
             $id = request_int('id');
@@ -115,6 +134,9 @@ if (is_post()) {
                 $downloadFor,
                 $id,
             ]);
+            if (column_exists(db(), 'gallery', 'display_order')) {
+                set_gallery_display_order($id, (int) posted('display_order'));
+            }
             log_audit('gallery.update', 'gallery', $id, $title);
             notify_if_visibility(content_visibility_of($row), $visibility, [
                 'type' => 'gallery.published',
@@ -243,6 +265,7 @@ if (is_post()) {
             if ($errors !== []) {
                 $message .= ' Some files could not be uploaded. ' . $errors[0];
             }
+            $message .= ' Newest photos appear first. Set Spot 1–3 on a card to pin it at the front of the public gallery.';
             flash_set('success', $message);
         }
     } catch (InvalidArgumentException $e) {
@@ -257,10 +280,10 @@ if (is_post()) {
     redirect('admin/gallery.php');
 }
 
-$rows = db()->query('SELECT * FROM gallery ORDER BY id ASC')->fetchAll();
+$rows = db()->query('SELECT * FROM gallery ORDER BY ' . gallery_order_sql())->fetchAll();
 $calendarEvents = can('events.edit') ? event_options_for_album() : [];
 admin_header($edit ? 'Edit photo' : 'Gallery', 'gallery');
-admin_page_head('Photos stay class-only until you set Public website. For Welcome Day and other class events, add photos to the calendar event album instead of separate Gallery cards.');
+admin_page_head('Photos stay class-only until you set Public website. Edit to change date or title — do not delete to update. Spot 1–3 pins photos at the front of the public gallery.');
 ?>
 
 <?php if ($edit): ?>
@@ -281,7 +304,17 @@ admin_page_head('Photos stay class-only until you set Public website. For Welcom
                 </select>
             </div>
             <div class="form-group full"><label>Caption</label><input name="caption" value="<?= e((string) ($edit['caption'] ?? '')) ?>"></div>
-            <div class="form-group"><label>Date</label><input type="date" name="taken_on" value="<?= e((string) ($edit['taken_on'] ?? '')) ?>"></div>
+            <div class="form-group"><label>Date</label><input type="date" name="taken_on" value="<?= e((string) ($edit['taken_on'] ?? '')) ?>"><p class="muted">Change the date here — no need to delete and re-upload.</p></div>
+            <div class="form-group">
+                <label for="display_order">Gallery spot</label>
+                <select id="display_order" name="display_order">
+                    <option value="0"<?= gallery_display_order($edit) === 0 ? ' selected' : '' ?>>Normal order</option>
+                    <option value="1"<?= gallery_display_order($edit) === 1 ? ' selected' : '' ?>>Spot 1 (first)</option>
+                    <option value="2"<?= gallery_display_order($edit) === 2 ? ' selected' : '' ?>>Spot 2</option>
+                    <option value="3"<?= gallery_display_order($edit) === 3 ? ' selected' : '' ?>>Spot 3</option>
+                </select>
+                <p class="muted">Only three photos can hold spots 1–3. Setting a new #1 moves the old #1 back to normal.</p>
+            </div>
             <div class="form-group">
                 <label>Replace image</label>
                 <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif">
@@ -381,26 +414,51 @@ $uploadTakenOn = (string) ($edit['taken_on'] ?? '');
             <div class="admin-mosaic-body">
                 <div>
                     <strong><?= e($row['title']) ?></strong>
-                    <p class="muted"><?= e(status_label((string) $row['category'])) ?><?= !empty($row['taken_on']) ? ' · ' . e(format_date($row['taken_on'])) : '' ?></p>
+                    <p class="muted">
+                        <?= e(status_label((string) $row['category'])) ?>
+                        <?= !empty($row['taken_on']) ? ' · ' . e(format_date($row['taken_on'])) : '' ?>
+                        <?php if (gallery_display_order($row) >= 1): ?> · Spot <?= (int) gallery_display_order($row) ?><?php endif; ?>
+                    </p>
                 </div>
                 <?= admin_visibility_badge($row) ?>
             </div>
             <?php if (can('gallery.edit')): ?>
-            <form method="post" class="mosaic-policy">
-                <?= csrf_field() ?>
-                <input type="hidden" name="action" value="download_for">
-                <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
-                <label>Who can download</label>
-                <select name="download_for" data-autosubmit>
-                    <?php foreach (gallery_download_audiences() as $key => $label): ?>
-                        <option value="<?= e($key) ?>"<?= gallery_download_for($row) === $key ? ' selected' : '' ?>><?= e($label) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </form>
+            <div class="mosaic-quick">
+                <form method="post" class="mosaic-policy">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="date">
+                    <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                    <label>Date</label>
+                    <input type="date" name="taken_on" value="<?= e((string) ($row['taken_on'] ?? '')) ?>" data-autosubmit>
+                </form>
+                <form method="post" class="mosaic-policy">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="order">
+                    <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                    <label>Spot</label>
+                    <select name="display_order" data-autosubmit>
+                        <option value="0"<?= gallery_display_order($row) === 0 ? ' selected' : '' ?>>Normal</option>
+                        <option value="1"<?= gallery_display_order($row) === 1 ? ' selected' : '' ?>>1</option>
+                        <option value="2"<?= gallery_display_order($row) === 2 ? ' selected' : '' ?>>2</option>
+                        <option value="3"<?= gallery_display_order($row) === 3 ? ' selected' : '' ?>>3</option>
+                    </select>
+                </form>
+                <form method="post" class="mosaic-policy">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="download_for">
+                    <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
+                    <label>Who can download</label>
+                    <select name="download_for" data-autosubmit>
+                        <?php foreach (gallery_download_audiences() as $key => $label): ?>
+                            <option value="<?= e($key) ?>"<?= gallery_download_for($row) === $key ? ' selected' : '' ?>><?= e($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            </div>
             <?php else: ?>
             <p class="muted mosaic-policy">Download: <?= e(gallery_download_label($row)) ?></p>
             <?php endif; ?>
-            <?php if ($calendarEvents): ?>
+            <?php if ($calendarEvents && can('gallery.edit')): ?>
             <form method="post" class="mosaic-policy">
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="move_to_event">
@@ -419,7 +477,7 @@ $uploadTakenOn = (string) ($edit['taken_on'] ?? '');
             <?php endif; ?>
             <div class="row-actions">
                 <?php if (can('gallery.edit')): ?>
-                <a class="btn btn-sm btn-ghost" href="<?= e(url('admin/gallery.php?edit=' . (int) $row['id'])) ?>">Edit</a>
+                <a class="btn btn-sm" href="<?= e(url('admin/gallery.php?edit=' . (int) $row['id'])) ?>">Edit / update</a>
                 <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="rotate"><input type="hidden" name="id" value="<?= (int) $row['id'] ?>"><input type="hidden" name="degrees" value="90"><button class="btn btn-sm btn-ghost" type="submit">Rotate 90°</button></form>
                 <?php endif; ?>
                 <a class="btn btn-sm btn-ghost" href="<?= e(gallery_photo_url((int) $row['id'], true)) ?>"><?= icon('download', 16) ?> Download</a>

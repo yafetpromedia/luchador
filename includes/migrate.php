@@ -920,6 +920,13 @@ function migrate_gallery_downloads(PDO $pdo): void
         return;
     }
     add_column_if_missing($pdo, 'gallery', 'download_for', "VARCHAR(20) NOT NULL DEFAULT 'class'");
+    add_column_if_missing($pdo, 'gallery', 'display_order', 'INT NOT NULL DEFAULT 0');
+    add_index_if_missing(
+        $pdo,
+        'gallery',
+        'idx_gallery_order',
+        'ALTER TABLE gallery ADD INDEX idx_gallery_order (display_order, id)'
+    );
 
     $dir = APP_ROOT . '/uploads/gallery';
     if (!is_dir($dir)) {

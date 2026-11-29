@@ -60,7 +60,7 @@ function admin_header(string $title, string $active = 'index', string $bodyClass
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
     <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=83">
-    <link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>?v=47">
+    <link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>?v=48">
 </head>
 <body class="<?= e($bodyClass) ?>">
     <a class="skip-link" href="#main"><?= e(t('skip')) ?></a>
@@ -164,7 +164,7 @@ function admin_footer(): void
         </div>
     </div>
     <script src="<?= e(url('assets/js/app.js')) ?>?v=18"></script>
-    <script src="<?= e(url('assets/js/admin.js')) ?>?v=15"></script>
+    <script src="<?= e(url('assets/js/admin.js')) ?>?v=16"></script>
     <script src="<?= e(url('assets/js/culture-graph.js')) ?>?v=6"></script>
 </body>
 </html>

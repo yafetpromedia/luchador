@@ -43,6 +43,58 @@ function find_gallery_photo(int $id): ?array
     return $row ?: null;
 }
 
+function gallery_order_sql(): string
+{
+    if (!column_exists(db(), 'gallery', 'display_order')) {
+        return 'id DESC';
+    }
+    // Featured slots 1–3 first, then newest uploads.
+    return '(CASE WHEN display_order BETWEEN 1 AND 3 THEN display_order ELSE 999 END) ASC, id DESC';
+}
+
+function gallery_display_order(array $row): int
+{
+    $order = (int) ($row['display_order'] ?? 0);
+    return ($order >= 1 && $order <= 3) ? $order : 0;
+}
+
+/** Pin a photo into homepage/gallery slots 1–3, or clear with 0. */
+function set_gallery_display_order(int $id, int $order): void
+{
+    if ($id < 1 || !table_exists(db(), 'gallery') || !column_exists(db(), 'gallery', 'display_order')) {
+        throw new InvalidArgumentException('Photo ordering is not available yet.');
+    }
+    $order = max(0, min(3, $order));
+    $row = find_gallery_photo($id);
+    if (!$row) {
+        throw new InvalidArgumentException('Photo not found.');
+    }
+    if ($order >= 1) {
+        db()->prepare('UPDATE gallery SET display_order = 0 WHERE display_order = ? AND id != ?')
+            ->execute([$order, $id]);
+    }
+    db()->prepare('UPDATE gallery SET display_order = ? WHERE id = ?')->execute([$order, $id]);
+}
+
+function update_gallery_taken_on(int $id, ?string $takenOn): void
+{
+    $row = find_gallery_photo($id);
+    if (!$row) {
+        throw new InvalidArgumentException('Photo not found.');
+    }
+    $takenOn = trim((string) $takenOn);
+    if ($takenOn === '') {
+        $value = null;
+    } else {
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $takenOn);
+        if (!$dt || $dt->format('Y-m-d') !== $takenOn) {
+            throw new InvalidArgumentException('Enter a valid photo date.');
+        }
+        $value = $takenOn;
+    }
+    db()->prepare('UPDATE gallery SET taken_on = ? WHERE id = ?')->execute([$value, $id]);
+}
+
 function can_view_gallery_photo(array $row): bool
 {
     if (is_logged_in() && function_exists('has_staff_portal_access') && has_staff_portal_access()) {

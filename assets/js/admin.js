@@ -624,7 +624,7 @@
         updateBar();
     }
 
-    document.querySelectorAll('select[data-autosubmit]').forEach((el) => {
+    document.querySelectorAll('select[data-autosubmit], input[data-autosubmit]').forEach((el) => {
         el.addEventListener('change', () => el.form?.requestSubmit());
     });
 

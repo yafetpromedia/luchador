@@ -376,18 +376,18 @@ function class_announcements(?int $limit = null): array
 
 function visible_gallery(string $audience = 'public', ?string $category = null): array
 {
-    // First uploaded first (id ASC).
+    $order = 'ORDER BY ' . (function_exists('gallery_order_sql') ? gallery_order_sql() : 'id DESC');
     if ($category && $category !== 'all') {
         return visible_content_rows(
             'gallery',
             $audience,
-            'ORDER BY id ASC',
+            $order,
             null,
             'category = ?',
             [$category]
         );
     }
-    return visible_content_rows('gallery', $audience, 'ORDER BY id ASC');
+    return visible_content_rows('gallery', $audience, $order);
 }
 
 function published_gallery(?string $category = null): array

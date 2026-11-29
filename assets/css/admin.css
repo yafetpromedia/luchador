@@ -1341,6 +1341,18 @@
     padding: 0.35rem 0.8rem 0.85rem;
     justify-content: flex-start;
 }
+.mosaic-quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem 0.55rem;
+    padding: 0 0.9rem 0.45rem;
+}
+.mosaic-quick .mosaic-policy {
+    padding: 0;
+}
+.mosaic-quick .mosaic-policy:last-child {
+    grid-column: 1 / -1;
+}
 .mosaic-policy {
     padding: 0 0.9rem 0.55rem;
 }
@@ -1353,7 +1365,8 @@
     color: var(--color-text-muted);
     margin-bottom: 0.3rem;
 }
-.mosaic-policy select {
+.mosaic-policy select,
+.mosaic-policy input[type="date"] {
     width: 100%;
     font-size: 0.85rem;
 }
