@@ -6034,8 +6034,8 @@ body.auth-body .auth-submit:hover {
     display: flex;
     box-sizing: border-box;
     width: auto;
-    height: var(--phone-h, 440px);
-    aspect-ratio: 9 / 19.5;
+    height: var(--phone-h, 400px);
+    aspect-ratio: 9 / 16;
     margin: 0;
     padding: 8px;
     border-radius: 32px;
@@ -6119,11 +6119,9 @@ body.auth-body .auth-submit:hover {
 }
 .phone-screen iframe {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 122%;
-    height: 122%;
-    transform: translate(-50%, -50%);
+    inset: 0;
+    width: 100%;
+    height: 100%;
     border: 0;
     background: #000;
 }
@@ -6274,41 +6272,62 @@ body.auth-body .auth-submit:hover {
 .phone-drawer,
 .phone-status,
 .phone-island,
-.phone-home,
-.phone-toggle {
+.phone-home {
     display: none;
 }
 .phone-toggle {
     position: absolute;
-    left: 50%;
-    bottom: 1.15rem;
+    inset: 0;
     z-index: 8;
-    width: 2.15rem;
-    height: 2.15rem;
-    transform: translateX(-50%);
-    display: none;
-    place-items: center;
+    width: 100%;
+    height: 100%;
+    display: block;
     border: 0;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.55);
+    padding: 0;
+    border-radius: inherit;
+    background: transparent;
     color: #fff;
     cursor: pointer;
+    clip-path: inset(0 18% 22% 0);
 }
-.phone-screen.is-playing .phone-toggle {
-    opacity: 1;
-    pointer-events: auto;
+.phone-screen:has(.phone-fallback:not([hidden])) .phone-toggle { display: none; }
+.phone-toggle::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    width: 58px;
+    height: 58px;
+    transform: translate(-50%, -50%) scale(0.86);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    opacity: 0;
 }
+.phone-screen:not(.is-playing) .phone-toggle::before,
+.phone-screen.is-tapped .phone-toggle::before { opacity: 1; }
 .phone-screen.is-playing .phone-toggle .mac-icon-play,
 .phone-screen:not(.is-playing) .phone-toggle .mac-icon-pause { display: none; }
+.phone-toggle .mac-icon-play,
+.phone-toggle .mac-icon-pause {
+    position: absolute;
+    left: 50%;
+    top: 44%;
+    opacity: 0;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+.phone-screen:not(.is-playing) .phone-toggle .mac-icon-play,
+.phone-screen.is-tapped.is-playing .phone-toggle .mac-icon-pause { opacity: 1; }
 .phone-toggle .mac-icon-play {
-    border-width: 10px 0 10px 16px;
-    margin-left: 3px;
+    border-width: 14px 0 14px 22px;
+    margin: 0;
+    transform: translate(-40%, -50%);
 }
 .phone-toggle .mac-icon-pause {
-    width: 12px;
-    height: 14px;
-    border-left-width: 3px;
-    border-right-width: 3px;
+    width: 18px;
+    height: 22px;
+    border-left-width: 5px;
+    border-right-width: 5px;
+    transform: translate(-50%, -50%);
 }
 .phone-caption {
     position: absolute;
@@ -6427,7 +6446,7 @@ body.auth-body .auth-submit:hover {
 @media (max-width: 980px) {
     .device-stage,
     .device-stage.is-single { grid-template-columns: 1fr; }
-    .phone-shell { width: min(250px, 72vw); height: auto; aspect-ratio: 9 / 19.5; margin: 0.5rem auto 0; }
+    .phone-shell { width: min(280px, 76vw); height: auto; aspect-ratio: 9 / 16; margin: 0.5rem auto 0; }
 }
 @media (max-width: 700px) {
     .mac-volume { display: none; }

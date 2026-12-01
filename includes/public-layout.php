@@ -27,10 +27,82 @@ function public_nav_items(bool $onHome = false): array
     return $items;
 }
 
+function public_share_text(string $value, int $limit = 200): string
+{
+    $value = trim(preg_replace('/\s+/u', ' ', strip_tags($value)) ?? '');
+    if ($value === '') {
+        return '';
+    }
+    if (function_exists('mb_strlen') && mb_strlen($value) > $limit) {
+        return rtrim(mb_substr($value, 0, $limit - 1)) . '…';
+    }
+    if (strlen($value) > $limit) {
+        return rtrim(substr($value, 0, $limit - 1)) . '…';
+    }
+    return $value;
+}
+
+function public_hero_share(): array
+{
+    $alt = class_name() . ' · Grade ' . class_grade() . ' · ' . school_name();
+    $rel = ltrim(str_replace('\\', '/', trim(setting('hero_image'))), '/');
+    if (preg_match('#^uploads/hero/[A-Za-z0-9._-]{1,120}\.(jpe?g|png|webp|gif)$#i', $rel)) {
+        $root = realpath(APP_ROOT . '/uploads/hero');
+        $full = realpath(APP_ROOT . '/' . $rel);
+        if ($root !== false && $full !== false && is_file($full)) {
+            $rootPrefix = rtrim(str_replace('\\', '/', $root), '/') . '/';
+            $fullPath = str_replace('\\', '/', $full);
+            if (str_starts_with($fullPath, $rootPrefix)) {
+                $info = @getimagesize($full);
+                return [
+                    'url' => absolute_url($rel),
+                    'width' => (int) ($info[0] ?? 0),
+                    'height' => (int) ($info[1] ?? 0),
+                    'mime' => (string) ($info['mime'] ?? ''),
+                    'alt' => $alt,
+                ];
+            }
+        }
+    }
+
+    $photos = function_exists('published_gallery') ? published_gallery() : [];
+    $id = (int) ($photos[0]['id'] ?? 0);
+    if ($id < 1) {
+        return [];
+    }
+    return [
+        'url' => absolute_url('gallery-photo.php?id=' . $id . '&size=cover'),
+        'width' => 0,
+        'height' => 0,
+        'mime' => 'image/jpeg',
+        'alt' => $alt,
+    ];
+}
+
+function public_page_url(): string
+{
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if ($host === '' || preg_match('#[^A-Za-z0-9.\-:]#', $host)) {
+        return absolute_url('');
+    }
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $path = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    if ($path === '' || $path[0] !== '/') {
+        $path = '/' . ltrim($path, '/');
+    }
+    return ($https ? 'https' : 'http') . '://' . $host . $path;
+}
+
 function public_header(string $title, string $active = 'home', string $description = '', bool $onePage = false): void
 {
-    $desc = $description !== '' ? $description : setting('hero_message');
-    $ogImage = setting('hero_image');
+    $desc = public_share_text($description !== '' ? $description : setting('hero_message'));
+    if ($desc === '') {
+        $desc = public_share_text(class_name() . ' is the Grade ' . class_grade() . ' class of ' . school_name() . '.');
+    }
+    $share = public_hero_share();
+    $pageUrl = public_page_url();
+    $locale = current_lang() === 'am' ? 'am_ET' : 'en_US';
     ?>
 <!DOCTYPE html>
 <html lang="<?= e(current_lang()) ?>">
@@ -40,15 +112,34 @@ function public_header(string $title, string $active = 'home', string $descripti
     <?= csrf_meta() ?>
     <title><?= e($title) ?></title>
     <meta name="description" content="<?= e($desc) ?>">
+    <link rel="canonical" href="<?= e($pageUrl) ?>">
+    <meta property="og:site_name" content="<?= e(class_name()) ?>">
     <meta property="og:title" content="<?= e($title) ?>">
     <meta property="og:description" content="<?= e($desc) ?>">
     <meta property="og:type" content="website">
-    <?php if ($ogImage): ?>
-    <meta property="og:image" content="<?= e(url($ogImage)) ?>">
+    <meta property="og:url" content="<?= e($pageUrl) ?>">
+    <meta property="og:locale" content="<?= e($locale) ?>">
+    <?php if ($share): ?>
+    <meta property="og:image" content="<?= e($share['url']) ?>">
+    <meta property="og:image:alt" content="<?= e($share['alt']) ?>">
+    <?php if ($share['mime'] !== ''): ?>
+    <meta property="og:image:type" content="<?= e($share['mime']) ?>">
     <?php endif; ?>
+    <?php if ($share['width'] > 0 && $share['height'] > 0): ?>
+    <meta property="og:image:width" content="<?= (int) $share['width'] ?>">
+    <meta property="og:image:height" content="<?= (int) $share['height'] ?>">
+    <?php endif; ?>
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="<?= e($share['url']) ?>">
+    <meta name="twitter:image:alt" content="<?= e($share['alt']) ?>">
+    <?php else: ?>
+    <meta name="twitter:card" content="summary">
+    <?php endif; ?>
+    <meta name="twitter:title" content="<?= e($title) ?>">
+    <meta name="twitter:description" content="<?= e($desc) ?>">
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=102">
+    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=103">
 </head>
 <body class="<?= $onePage ? 'onepage is-preloading' : '' ?>">
     <?php if ($onePage) {
@@ -238,7 +329,7 @@ function public_footer(bool $onePage = false): void
         </div>
     </footer>
     <script src="<?= e(url('assets/js/app.js')) ?>?v=22"></script>
-    <script src="<?= e(url('assets/js/videos.js')) ?>?v=7"></script>
+    <script src="<?= e(url('assets/js/videos.js')) ?>?v=8"></script>
 </body>
 </html>
     <?php

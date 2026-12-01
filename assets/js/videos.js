@@ -24,7 +24,7 @@
             return;
         }
         const height = macShell.getBoundingClientRect().height + (foot ? foot.getBoundingClientRect().height : 0);
-        phone.style.height = Math.max(280, Math.round(height)) + 'px';
+        phone.style.height = Math.max(260, Math.round(height * 0.9)) + 'px';
     };
     fitPhone();
     window.addEventListener('resize', fitPhone);
@@ -489,11 +489,15 @@
         showClip(index + (event.deltaY > 0 ? 1 : -1));
     }, { passive: false });
 
+    let tapTimer = 0;
     toggle?.addEventListener('click', (event) => {
         event.stopPropagation();
         wantPlaying = !wantPlaying;
         paintToggle();
         commandPlayer(wantPlaying ? 'play' : 'pause');
+        screen.classList.add('is-tapped');
+        window.clearTimeout(tapTimer);
+        tapTimer = window.setTimeout(() => screen.classList.remove('is-tapped'), 650);
     });
     frame.addEventListener('load', () => {
         frame.dataset.ready = '1';
