@@ -105,14 +105,14 @@ function format_video_duration(?int $seconds): string
 
 function can_view_video_row(array $row): bool
 {
+    $visibility = content_visibility_of($row);
+    if ($visibility === 'public') {
+        return true;
+    }
     if (is_logged_in() && function_exists('has_staff_portal_access') && has_staff_portal_access()) {
         return true;
     }
     if (is_logged_in() && !is_student()) {
-        return true;
-    }
-    $visibility = content_visibility_of($row);
-    if ($visibility === 'public') {
         return true;
     }
     if ($visibility === 'private') {
@@ -298,6 +298,10 @@ function stream_ranged_file(string $path, string $mime, string $filename, bool $
         exit;
     }
     @ini_set('zlib.output_compression', '0');
+    @ini_set('implicit_flush', '1');
+    if (function_exists('apache_setenv')) {
+        @apache_setenv('no-gzip', '1');
+    }
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
@@ -402,6 +406,8 @@ function videos_public_section(): void
                         <p class="mac-veil" data-mac-loading hidden><?= e(t('videos.loading')) ?></p>
                         <p class="mac-veil mac-error" data-mac-error hidden><?= e(t('videos.unavailable')) ?></p>
                         <button type="button" class="mac-play" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
+                        <button type="button" class="clip-nav clip-prev" data-mac-prev aria-label="<?= e(t('videos.previous')) ?>">‹</button>
+                        <button type="button" class="clip-nav clip-next" data-mac-next aria-label="<?= e(t('videos.next')) ?>">›</button>
                         <div class="mac-controls">
                             <button type="button" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                             <span data-mac-time>0:00</span>
@@ -469,8 +475,23 @@ function videos_public_section(): void
             <article class="device device-phone" data-phone data-copied="<?= e(t('videos.copied')) ?>" data-copy-fail="<?= e(t('videos.copy_fail')) ?>" data-follow="<?= e(t('videos.follow')) ?>" data-following="<?= e(t('videos.following')) ?>" data-like="<?= e(t('videos.like')) ?>" data-liked="<?= e(t('videos.liked')) ?>" data-save="<?= e(t('videos.save')) ?>" data-saved="<?= e(t('videos.saved')) ?>">
                 <h3><?= e(t('videos.vertical')) ?></h3>
                 <div class="phone-shell">
+                    <i class="phone-side phone-silent" aria-hidden="true"></i>
+                    <i class="phone-side phone-volup" aria-hidden="true"></i>
+                    <i class="phone-side phone-voldown" aria-hidden="true"></i>
+                    <i class="phone-side phone-power" aria-hidden="true"></i>
                     <div class="phone-screen is-playing" data-phone-screen>
                         <iframe data-tiktok-frame title="<?= e(t('videos.tiktok_title', ['user' => $active['username']])) ?>" src="<?= e($active['embed']) ?>" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                        <div class="phone-island" aria-hidden="true"></div>
+                        <div class="phone-status" aria-hidden="true">
+                            <span data-phone-time>9:41</span>
+                            <span class="phone-glyphs">
+                                <svg viewBox="0 0 18 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="0.6"/><rect x="4.5" y="5" width="3" height="7" rx="0.6"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.6"/><rect x="13.5" y="0" width="3" height="12" rx="0.6"/></svg>
+                                <svg viewBox="0 0 16 12" aria-hidden="true"><path d="M8 3.2c2 0 3.8.8 5.1 2.1l1.2-1.3A8.8 8.8 0 0 0 8 1.2 8.8 8.8 0 0 0 1.7 4l1.2 1.3A7 7 0 0 1 8 3.2z"/><path d="M8 6.4c1.1 0 2.1.4 2.8 1.2l1.2-1.3A5.6 5.6 0 0 0 8 4.6a5.6 5.6 0 0 0-4 1.7l1.2 1.3A3.8 3.8 0 0 1 8 6.4z"/><circle cx="8" cy="10.2" r="1.5"/></svg>
+                                <svg viewBox="0 0 25 12" aria-hidden="true"><rect x="0.6" y="1" width="20" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="2" y="2.4" width="15" height="7.2" rx="1"/><path d="M22 4.2v3.6c.8-.3 1.6-1 1.6-1.8s-.8-1.5-1.6-1.8z"/></svg>
+                            </span>
+                        </div>
+                        <button type="button" class="clip-nav clip-prev" data-tiktok-prev aria-label="<?= e(t('videos.previous')) ?>">‹</button>
+                        <button type="button" class="clip-nav clip-next" data-tiktok-next aria-label="<?= e(t('videos.next')) ?>">›</button>
                         <button type="button" class="phone-toggle" data-tiktok-toggle data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.pause')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                         <div class="phone-fallback" data-tiktok-fallback hidden>
                             <p><?= e(t('videos.embed_failed')) ?></p>
@@ -480,23 +501,25 @@ function videos_public_section(): void
                         <div class="phone-shade" data-tiktok-likezone aria-hidden="true"></div>
                         <div class="phone-burst" data-tiktok-burst aria-hidden="true"></div>
                         <div class="phone-rail">
-                            <button type="button" class="phone-avatar" data-tiktok-follow aria-pressed="false">
+                            <button type="button" class="phone-avatar" data-tiktok-follow aria-pressed="false" aria-label="<?= e(t('videos.follow')) ?>">
                                 <img data-tiktok-avatar alt=""<?= $active['avatar'] !== '' ? ' src="' . e($active['avatar']) . '"' : ' hidden' ?>>
-                                <span data-tiktok-follow-label><?= e(t('videos.follow')) ?></span>
+                                <span class="phone-letter" data-tiktok-letter<?= $active['avatar'] !== '' ? ' hidden' : '' ?>><?= e(strtoupper(substr((string) $active['username'], 0, 1))) ?></span>
+                                <span class="phone-plus" data-tiktok-follow-label aria-hidden="true">+</span>
                             </button>
                             <button type="button" data-tiktok-like aria-pressed="false" aria-label="<?= e(t('videos.like')) ?>">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z"/></svg>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.7-4.2-6.7-8.6A3.8 3.8 0 0 1 12 9.6a3.8 3.8 0 0 1 6.7 2.8C18.7 16.8 12 21 12 21z"/></svg>
                                 <em data-tiktok-likes title="<?= e(t('videos.display_count')) ?>"><?= (int) $active['likes'] ?></em>
                             </button>
-                            <button type="button" data-tiktok-comments aria-expanded="false" aria-label="<?= e(t('videos.comments')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3z"/></svg></button>
-                            <button type="button" data-tiktok-save aria-pressed="false" aria-label="<?= e(t('videos.save')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3-5 3z"/></svg></button>
-                            <button type="button" data-tiktok-share aria-label="<?= e(t('videos.share')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5 10 14"/><path d="M16 13v5H5V8h5"/></svg></button>
+                            <button type="button" data-tiktok-comments aria-expanded="false" aria-label="<?= e(t('videos.comments')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1H9.2L5 19.2V5.5z"/></svg></button>
+                            <button type="button" data-tiktok-save aria-pressed="false" aria-label="<?= e(t('videos.save')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-3.2L6 21V4.5a1 1 0 0 1 1-1z"/></svg></button>
+                            <button type="button" data-tiktok-share aria-label="<?= e(t('videos.share')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.2 20.2 11 14 17.8v-3.4c-4.4.2-7.4 1.8-9.6 5.2.8-5.2 3.4-9.4 9.6-10.2V4.2z"/></svg></button>
                         </div>
                         <div class="phone-caption">
                             <strong data-tiktok-user>@<?= e($active['username']) ?></strong>
                             <p data-tiktok-caption><?= e(video_visible_caption((string) $active['caption'])) ?></p>
                             <p class="phone-event" data-tiktok-category><?= e($active['category']) ?></p>
                         </div>
+                        <span class="phone-home" aria-hidden="true"></span>
                         <div class="phone-drawer" data-tiktok-drawer hidden>
                             <div class="phone-drawer-head">
                                 <strong><?= e(t('videos.comments')) ?></strong>

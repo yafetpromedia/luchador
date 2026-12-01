@@ -260,6 +260,7 @@
             modal.removeAttribute('hidden');
             document.body.classList.add('album-more-open');
             lockScroll();
+            packGalleries();
             modal.querySelector('[data-album-more-close]')?.focus();
         };
         openBtn?.addEventListener('click', openAlbumMore);
@@ -335,6 +336,85 @@
 
     window.luchadorScroll = { lock: lockScroll, unlock: unlockScroll };
 
+    const packMasonry = (grid) => {
+        if (!grid || grid.clientWidth < 1) return;
+        const shots = Array.from(grid.querySelectorAll(':scope > .film-shot'));
+        const visible = shots.filter((shot) => !shot.classList.contains('is-hidden'));
+        shots.forEach((shot) => {
+            if (shot.classList.contains('is-hidden')) {
+                shot.style.position = '';
+                shot.style.left = '';
+                shot.style.top = '';
+                shot.style.width = '';
+            }
+        });
+        if (!visible.length) {
+            grid.classList.remove('is-masonry');
+            grid.style.height = '';
+            return;
+        }
+        const gap = 12;
+        const width = grid.clientWidth;
+        let cols = 3;
+        if (width <= 520) cols = grid.classList.contains('album-more-film') ? 2 : 1;
+        else if (width <= 800) cols = 2;
+        const colWidth = (width - gap * (cols - 1)) / cols;
+        const heights = new Array(cols).fill(0);
+        const shotHeight = (shot) => {
+            const img = shot.querySelector('img');
+            if (img && img.naturalWidth > 0) {
+                return colWidth * (img.naturalHeight / img.naturalWidth);
+            }
+            return shot.offsetHeight > 8 ? shot.offsetHeight : colWidth * 0.75;
+        };
+        grid.classList.add('is-masonry');
+        visible.forEach((shot, index) => {
+            shot.style.position = 'absolute';
+            shot.style.width = colWidth + 'px';
+            let col = 0;
+            for (let i = 1; i < cols; i += 1) {
+                if (heights[i] < heights[col]) col = i;
+            }
+            shot.style.left = (col * (colWidth + gap)) + 'px';
+            shot.style.top = heights[col] + 'px';
+            if (!shot.dataset.risen) {
+                shot.style.animationDelay = Math.min(index, 14) * 50 + 'ms';
+                shot.dataset.risen = '1';
+            }
+            heights[col] += shotHeight(shot) + gap;
+        });
+        grid.style.height = Math.max(0, Math.max(...heights) - gap) + 'px';
+    };
+    const packGalleries = () => {
+        document.querySelectorAll('.film-masonry').forEach((grid) => {
+            if (grid.closest('[hidden]')) return;
+            packMasonry(grid);
+        });
+    };
+    const revealShots = () => {
+        const shots = Array.from(document.querySelectorAll('.film-masonry .film-shot'));
+        if (!shots.length || !('IntersectionObserver' in window)) {
+            shots.forEach((shot) => shot.classList.add('is-in'));
+            return;
+        }
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('is-in');
+                observer.unobserve(entry.target);
+            });
+        }, { threshold: 0.12 });
+        shots.forEach((shot) => observer.observe(shot));
+    };
+    if (document.querySelector('.film-masonry')) {
+        packGalleries();
+        revealShots();
+        window.addEventListener('resize', packGalleries);
+        document.querySelectorAll('.film-masonry img').forEach((img) => {
+            if (!img.complete) img.addEventListener('load', packGalleries);
+        });
+    }
+
     const galleryFilters = document.querySelector('[data-gallery-filters]');
     if (galleryFilters) {
         const items = Array.from(document.querySelectorAll('[data-gallery-grid] a, [data-gallery-more] a'));
@@ -365,6 +445,7 @@
                 empty.hidden = items.some((item) => !item.classList.contains('is-hidden'));
             }
             refreshMoreBtn();
+            packGalleries();
         });
         refreshMoreBtn();
     }

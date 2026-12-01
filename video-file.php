@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+define('APP_STREAM', true);
+
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/videos.php';
 

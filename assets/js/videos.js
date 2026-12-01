@@ -182,6 +182,25 @@
         items.forEach((button) => {
             button.addEventListener('click', () => loadItem(button));
         });
+        const stepItem = (delta) => {
+            if (items.length < 2) return;
+            const current = Math.max(0, items.findIndex((item) => item.classList.contains('is-active')));
+            loadItem(items[(current + delta + items.length) % items.length]);
+        };
+        mac.querySelectorAll('[data-mac-prev]').forEach((button) => {
+            if (items.length < 2) button.hidden = true;
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                stepItem(-1);
+            });
+        });
+        mac.querySelectorAll('[data-mac-next]').forEach((button) => {
+            if (items.length < 2) button.hidden = true;
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                stepItem(1);
+            });
+        });
         paintPlay();
         paintMute();
     }
@@ -205,6 +224,12 @@
     const caption = phone.querySelector('[data-tiktok-caption]');
     const category = phone.querySelector('[data-tiktok-category]');
     const avatar = phone.querySelector('[data-tiktok-avatar]');
+    const letter = phone.querySelector('[data-tiktok-letter]');
+    const phoneTime = phone.querySelector('[data-phone-time]');
+    if (phoneTime) {
+        const now = new Date();
+        phoneTime.textContent = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
     const likes = phone.querySelector('[data-tiktok-likes]');
     const follow = phone.querySelector('[data-tiktok-follow]');
     const followLabel = phone.querySelector('[data-tiktok-follow-label]');
@@ -266,12 +291,16 @@
         caption.textContent = /tiktok\.com/i.test(rawCaption) || /^https?:\/\//i.test(rawCaption) ? '' : rawCaption;
         category.textContent = clip.category || '';
         category.hidden = !clip.category;
+        const initial = (clip.username || 'L').replace(/[^A-Za-z0-9]/g, '').slice(0, 1).toUpperCase() || 'L';
+        if (letter) letter.textContent = initial;
         if (clip.avatar) {
             avatar.src = clip.avatar;
             avatar.hidden = false;
+            if (letter) letter.hidden = true;
         } else {
             avatar.removeAttribute('src');
             avatar.hidden = true;
+            if (letter) letter.hidden = false;
         }
         const page = pageOk(clip.url) ? clip.url : '';
         phone.querySelectorAll('[data-tiktok-open]').forEach((link) => {
@@ -289,7 +318,8 @@
         const liked = store.get('luchador-like-' + clip.id);
         const saved = store.get('luchador-save-' + clip.id);
         follow.setAttribute('aria-pressed', followed ? 'true' : 'false');
-        followLabel.textContent = followed ? phone.getAttribute('data-following') : phone.getAttribute('data-follow');
+        follow.setAttribute('aria-label', followed ? phone.getAttribute('data-following') : phone.getAttribute('data-follow'));
+        if (followLabel) followLabel.textContent = followed ? '✓' : '+';
         like.setAttribute('aria-pressed', liked ? 'true' : 'false');
         like.setAttribute('aria-label', liked ? phone.getAttribute('data-liked') : phone.getAttribute('data-like'));
         likes.textContent = String((clip.likes || 0) + (liked ? 1 : 0));
@@ -323,7 +353,8 @@
         const on = follow.getAttribute('aria-pressed') !== 'true';
         store.set('luchador-follow-' + clip.id, on);
         follow.setAttribute('aria-pressed', on ? 'true' : 'false');
-        followLabel.textContent = on ? phone.getAttribute('data-following') : phone.getAttribute('data-follow');
+        follow.setAttribute('aria-label', on ? phone.getAttribute('data-following') : phone.getAttribute('data-follow'));
+        if (followLabel) followLabel.textContent = on ? '✓' : '+';
     });
     like.addEventListener('click', () => setLiked(like.getAttribute('aria-pressed') !== 'true'));
     save.addEventListener('click', () => {
@@ -368,8 +399,14 @@
         comments.setAttribute('aria-expanded', 'false');
         comments.focus();
     });
-    phone.querySelector('[data-tiktok-prev]')?.addEventListener('click', () => showClip(index - 1));
-    phone.querySelector('[data-tiktok-next]')?.addEventListener('click', () => showClip(index + 1));
+    phone.querySelectorAll('[data-tiktok-prev]').forEach((button) => {
+        if (clips.length < 2) button.hidden = true;
+        button.addEventListener('click', () => showClip(index - 1));
+    });
+    phone.querySelectorAll('[data-tiktok-next]').forEach((button) => {
+        if (clips.length < 2) button.hidden = true;
+        button.addEventListener('click', () => showClip(index + 1));
+    });
     picks.forEach((pick) => pick.addEventListener('click', () => showClip(Number(pick.getAttribute('data-tiktok-pick')))));
 
     let lastTap = 0;
