@@ -179,7 +179,7 @@
             if (!lightbox.classList.contains('is-open')) return;
             lightbox.classList.remove('is-open');
             document.body.classList.remove('lightbox-open');
-            unlockScroll();
+            if (!document.body.classList.contains('album-more-open')) unlockScroll();
             lastFocus?.focus?.();
         };
 

@@ -201,13 +201,23 @@ for ($n = 1; $n <= 16; $n++) {
     $dated[] = $photo($n, 'Photo ' . $n, $n, 'sports', '2026-09-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT));
 }
 $html = gallery_editorial_html($dated, true);
-$masonry = (string) strstr($html, '<div class="film-masonry">');
+$mainEnd = strpos($html, 'data-album-more');
+$main = $mainEnd === false ? $html : substr($html, 0, $mainEnd);
 $check('public gallery does not stretch a feature row', !str_contains($html, 'film-feature'));
-$check('public gallery keeps the first photo', str_contains($masonry, 'Photo 1'));
-$check('public gallery stops at twelve photos', str_contains($masonry, 'Photo 12') && !str_contains($masonry, 'Photo 13'));
-$check('photos stay in the supplied order', strpos($masonry, 'Photo 1') < strpos($masonry, 'Photo 2'));
+$check('spotted photos stay on the page in spot order', str_contains($main, 'Photo 1') && str_contains($main, 'Photo 8') && strpos($main, 'Photo 1') < strpos($main, 'Photo 2'));
+$check('photos without a spot leave the main grid', !str_contains($main, 'Photo 9'));
+$check('other photos open from view more', str_contains($html, 'data-album-more') && str_contains($html, 'Photo 9') && str_contains($html, 'Photo 16'));
 $check('caption is available to the lightbox', str_contains($html, 'data-caption="Photo 1"'));
-$check('photo date is available to the lightbox', str_contains($html, 'September 12, 2026'));
+$check('photo date is available to the lightbox', str_contains($html, 'September 8, 2026'));
+$plain = [];
+for ($n = 1; $n <= 14; $n++) {
+    $plain[] = $photo(100 + $n, 'Open ' . $n, 0, 'class', '2026-08-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT));
+}
+$plainHtml = gallery_editorial_html($plain, true);
+$plainEnd = strpos($plainHtml, 'data-album-more');
+$plainMain = $plainEnd === false ? $plainHtml : substr($plainHtml, 0, $plainEnd);
+$check('unspotted gallery keeps twelve on the page', str_contains($plainMain, 'Open 1') && str_contains($plainMain, 'Open 12') && !str_contains($plainMain, 'Open 13'));
+$check('unspotted extras stay in the popup', str_contains($plainHtml, 'Open 13') && str_contains($plainHtml, 'Open 14'));
 $check('category remains available to filters', str_contains($html, 'data-category="sports"'));
 $check('filter empty state is present', str_contains($html, 'data-gallery-empty'));
 

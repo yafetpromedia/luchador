@@ -249,21 +249,72 @@ function gallery_grid_html(array $items, bool $includeCategory = false, int $pre
     return $html;
 }
 
+/**
+ * Spotted photos stay in spot order on the page. Photos without a spot
+ * open from View more. With no spots, the first 12 stay on the page.
+ *
+ * @return array{0: array, 1: array}
+ */
+function gallery_public_groups(array $items): array
+{
+    $spots = [];
+    $rest = [];
+    foreach ($items as $item) {
+        if (gallery_display_order($item) >= 1) {
+            $spots[] = $item;
+        } else {
+            $rest[] = $item;
+        }
+    }
+    usort($spots, static function (array $a, array $b): int {
+        $order = gallery_display_order($a) <=> gallery_display_order($b);
+        return $order !== 0 ? $order : ((int) ($b['id'] ?? 0)) <=> ((int) ($a['id'] ?? 0));
+    });
+    if ($spots !== []) {
+        return [$spots, $rest];
+    }
+    $limit = gallery_public_limit();
+    return [array_slice($rest, 0, $limit), array_slice($rest, $limit)];
+}
+
 function gallery_editorial_html(array $items, bool $includeCategory): string
 {
+    [$shown, $extra] = gallery_public_groups($items);
     $tiles = [];
-    foreach (array_slice($items, 0, gallery_public_limit()) as $item) {
+    foreach ($shown as $item) {
         $tile = gallery_photo_tile($item, $includeCategory, true);
         if ($tile !== '') {
             $tiles[] = $tile;
         }
     }
-    if ($tiles === []) {
+    $more = [];
+    foreach ($extra as $item) {
+        $tile = gallery_photo_tile($item, $includeCategory, true);
+        if ($tile !== '') {
+            $more[] = $tile;
+        }
+    }
+    if ($tiles === [] && $more === []) {
         return '';
     }
 
-    $html = '<div class="gallery-grid-wrap film" data-gallery-grid data-download-label="' . e(t('gallery.download')) . '">';
-    $html .= '<div class="film-masonry">' . implode('', $tiles) . '</div>';
+    $html = '<div class="gallery-grid-wrap film" data-download-label="' . e(t('gallery.download')) . '">';
+    $html .= '<div class="film-masonry" data-gallery-grid>' . implode('', $tiles) . '</div>';
+    if ($more !== []) {
+        $moreLabel = str_replace('{n}', (string) count($more), t('gallery.view_more'));
+        $html .= '<div class="event-album-actions">';
+        $html .= '<button type="button" class="btn btn-ghost" data-album-more-open data-gallery-more-btn>' . e($moreLabel) . '</button>';
+        $html .= '</div>';
+        $html .= '<div class="album-more" hidden data-album-more data-gallery-more role="dialog" aria-modal="true" aria-label="' . e(t('gallery.more_photos')) . '">';
+        $html .= '<div class="album-more-backdrop" data-album-more-close tabindex="-1"></div>';
+        $html .= '<div class="album-more-panel">';
+        $html .= '<div class="album-more-head"><strong>' . e(t('gallery.more_photos')) . '</strong>';
+        $html .= '<button type="button" class="album-more-close" data-album-more-close aria-label="' . e(t('gallery.close_photos')) . '">';
+        $html .= '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        $html .= '</button></div>';
+        $html .= '<div class="film-masonry album-more-film">' . implode('', $more) . '</div>';
+        $html .= '</div></div>';
+    }
     $html .= '<p class="film-empty" hidden data-gallery-empty>' . e(t('gallery.empty_filter')) . '</p>';
     $html .= '</div>';
     return $html;

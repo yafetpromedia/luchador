@@ -198,6 +198,7 @@
     if (!clips.length) return;
 
     const frame = phone.querySelector('[data-tiktok-frame]');
+    const toggle = phone.querySelector('[data-tiktok-toggle]');
     const fallback = phone.querySelector('[data-tiktok-fallback]');
     const loading = phone.querySelector('[data-tiktok-loading]');
     const user = phone.querySelector('[data-tiktok-user]');
@@ -216,6 +217,16 @@
     const picks = Array.from(phone.querySelectorAll('[data-tiktok-pick]'));
     const screen = phone.querySelector('[data-phone-screen]');
     let index = 0;
+    let wantPlaying = true;
+    const paintToggle = () => {
+        if (!toggle) return;
+        screen.classList.toggle('is-playing', wantPlaying);
+        toggle.setAttribute('aria-label', wantPlaying ? (toggle.getAttribute('data-pause') || 'Pause') : (toggle.getAttribute('data-play') || 'Play'));
+    };
+    const commandPlayer = (type) => {
+        if (!frame.contentWindow || !embedOk(frame.getAttribute('src') || '')) return;
+        frame.contentWindow.postMessage({ type: type, 'x-tiktok-player': true }, 'https://www.tiktok.com');
+    };
 
     const store = {
         get(key) {
@@ -286,6 +297,8 @@
         save.setAttribute('aria-label', saved ? phone.getAttribute('data-saved') : phone.getAttribute('data-save'));
         drawer.hidden = true;
         comments.setAttribute('aria-expanded', 'false');
+        wantPlaying = true;
+        paintToggle();
         picks.forEach((pick) => pick.classList.toggle('is-active', Number(pick.getAttribute('data-tiktok-pick')) === index));
     };
 
@@ -396,10 +409,17 @@
         showClip(index + (dy < 0 ? 1 : -1));
     }, { passive: true });
 
+    toggle?.addEventListener('click', (event) => {
+        event.stopPropagation();
+        wantPlaying = !wantPlaying;
+        paintToggle();
+        commandPlayer(wantPlaying ? 'play' : 'pause');
+    });
     frame.addEventListener('load', () => {
         frame.dataset.ready = '1';
         loading.hidden = true;
         window.clearTimeout(loadTimer);
+        commandPlayer(wantPlaying ? 'play' : 'pause');
     });
     frame.addEventListener('error', () => {
         loading.hidden = true;

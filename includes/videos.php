@@ -468,8 +468,9 @@ function videos_public_section(): void
             <article class="device device-phone" data-phone data-copied="<?= e(t('videos.copied')) ?>" data-copy-fail="<?= e(t('videos.copy_fail')) ?>" data-follow="<?= e(t('videos.follow')) ?>" data-following="<?= e(t('videos.following')) ?>" data-like="<?= e(t('videos.like')) ?>" data-liked="<?= e(t('videos.liked')) ?>" data-save="<?= e(t('videos.save')) ?>" data-saved="<?= e(t('videos.saved')) ?>">
                 <h3><?= e(t('videos.vertical')) ?></h3>
                 <div class="phone-shell">
-                    <div class="phone-screen" data-phone-screen>
+                    <div class="phone-screen is-playing" data-phone-screen>
                         <iframe data-tiktok-frame title="<?= e(t('videos.tiktok_title', ['user' => $active['username']])) ?>" src="<?= e($active['embed']) ?>" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                        <button type="button" class="phone-toggle" data-tiktok-toggle data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.pause')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                         <div class="phone-fallback" data-tiktok-fallback hidden>
                             <p><?= e(t('videos.embed_failed')) ?></p>
                             <a data-tiktok-open href="<?= e($active['url']) ?>" target="_blank" rel="noopener noreferrer"><?= e(t('videos.open_tiktok')) ?></a>

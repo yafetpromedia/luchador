@@ -308,7 +308,12 @@ function store_video_upload(array $file): array
     if ($originalExt !== 'mp4') {
         return ['ok' => false, 'error' => 'Only MP4 videos are allowed.'];
     }
-    $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+    $sample = fopen($tmp, 'rb');
+    $head = $sample ? fread($sample, 4096) : false;
+    if (is_resource($sample)) {
+        fclose($sample);
+    }
+    $mime = is_string($head) && $head !== '' ? (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($head) : '';
     $mimeOk = in_array($mime, ['video/mp4', 'application/mp4', 'application/octet-stream'], true);
     if (!$mimeOk || !upload_is_mp4($tmp)) {
         return ['ok' => false, 'error' => 'The file is not a valid MP4 video.'];
