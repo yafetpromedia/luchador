@@ -479,6 +479,15 @@
         if (Math.abs(dy) < 48) return;
         showClip(index + (dy < 0 ? 1 : -1));
     }, { passive: true });
+    let wheelAt = 0;
+    screen.addEventListener('wheel', (event) => {
+        if (clips.length < 2) return;
+        event.preventDefault();
+        const now = Date.now();
+        if (now - wheelAt < 650 || Math.abs(event.deltaY) < 12) return;
+        wheelAt = now;
+        showClip(index + (event.deltaY > 0 ? 1 : -1));
+    }, { passive: false });
 
     toggle?.addEventListener('click', (event) => {
         event.stopPropagation();

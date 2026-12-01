@@ -110,14 +110,14 @@ function update_gallery_taken_on(int $id, ?string $takenOn): void
 
 function can_view_gallery_photo(array $row): bool
 {
+    $visibility = content_visibility_of($row);
+    if ($visibility === 'public') {
+        return true;
+    }
     if (is_logged_in() && function_exists('has_staff_portal_access') && has_staff_portal_access()) {
         return true;
     }
     if (is_logged_in() && !is_student()) {
-        return true;
-    }
-    $visibility = content_visibility_of($row);
-    if ($visibility === 'public') {
         return true;
     }
     if ($visibility === 'private') {
@@ -152,7 +152,7 @@ function gallery_photo_url(int $id, bool $download = false, string $size = 'view
     if ($download) {
         return url('gallery-photo.php?id=' . $id . '&download=1');
     }
-    $size = in_array($size, ['thumb', 'view', 'full'], true) ? $size : 'view';
+    $size = in_array($size, ['thumb', 'view', 'cover', 'full'], true) ? $size : 'view';
     $query = 'gallery-photo.php?id=' . $id;
     if ($size !== 'full') {
         $query .= '&size=' . $size;
@@ -319,7 +319,8 @@ function gallery_editorial_html(array $items, bool $includeCategory): string
 function gallery_photo_size_max(string $size): int
 {
     return match ($size) {
-        'thumb' => 640,
+        'thumb' => 480,
+        'cover' => 1200,
         'view' => 1600,
         default => 0,
     };
@@ -351,7 +352,7 @@ function gallery_photo_derivative(string $fullPath, string $relative, string $si
 
     $mtime = (int) filemtime($fullPath);
     $orientation = image_exif_orientation($fullPath);
-    $key = substr(hash('sha256', $relative . '|' . $size . '|' . $mtime . '|o' . $orientation . '|v2'), 0, 40);
+    $key = substr(hash('sha256', $relative . '|' . $size . '|' . $mtime . '|o' . $orientation . '|v3'), 0, 40);
     $cachePath = gallery_cache_dir() . '/' . $key . '.jpg';
     if (is_file($cachePath) && filesize($cachePath) > 0) {
         return $cachePath;
@@ -398,7 +399,8 @@ function gallery_photo_derivative(string $fullPath, string $relative, string $si
     imagecopyresampled($canvas, $source, 0, 0, 0, 0, $newW, $newH, $width, $height);
     imagedestroy($source);
 
-    $ok = imagejpeg($canvas, $cachePath, 82);
+    $quality = $max <= 480 ? 72 : 78;
+    $ok = imagejpeg($canvas, $cachePath, $quality);
     imagedestroy($canvas);
     if (!$ok || !is_file($cachePath)) {
         return null;
@@ -465,7 +467,7 @@ function stream_gallery_photo(int $id, bool $download = false, string $size = 'f
         exit;
     }
 
-    $size = $download ? 'full' : (in_array($size, ['thumb', 'view', 'full'], true) ? $size : 'view');
+    $size = $download ? 'full' : (in_array($size, ['thumb', 'view', 'cover', 'full'], true) ? $size : 'view');
     $servePath = $full;
     $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($full);
     $allowed = upload_allowed_types();

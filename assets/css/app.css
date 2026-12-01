@@ -6119,9 +6119,11 @@ body.auth-body .auth-submit:hover {
 }
 .phone-screen iframe {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    left: 50%;
+    top: 50%;
+    width: 122%;
+    height: 122%;
+    transform: translate(-50%, -50%);
     border: 0;
     background: #000;
 }
@@ -6261,6 +6263,21 @@ body.auth-body .auth-submit:hover {
 }
 .phone-avatar[aria-pressed="true"] .phone-plus { background: #3f3f46; }
 .vinyl { display: none; }
+.phone-screen .clip-nav,
+.phone-switch [data-tiktok-prev],
+.phone-switch [data-tiktok-next],
+.phone-rail,
+.tiktok-logo,
+.phone-caption,
+.phone-shade,
+.phone-burst,
+.phone-drawer,
+.phone-status,
+.phone-island,
+.phone-home,
+.phone-toggle {
+    display: none;
+}
 .phone-toggle {
     position: absolute;
     left: 50%;
@@ -6269,7 +6286,7 @@ body.auth-body .auth-submit:hover {
     width: 2.15rem;
     height: 2.15rem;
     transform: translateX(-50%);
-    display: grid;
+    display: none;
     place-items: center;
     border: 0;
     border-radius: 50%;

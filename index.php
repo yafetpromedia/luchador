@@ -22,7 +22,7 @@ $members = table_exists(db(), 'committee_members') ? committee_list() : [];
 $heroImage = setting('hero_image');
 $heroBg = $heroImage
     ? url($heroImage)
-    : (!empty($photos[0]['id']) ? gallery_photo_url((int) $photos[0]['id']) : '');
+    : (!empty($photos[0]['id']) ? gallery_photo_url((int) $photos[0]['id'], false, 'cover') : '');
 $gradDate = setting('graduation_date');
 $showEvents = public_section_is_open('events');
 $showAnnouncements = $announcements !== [];
@@ -52,7 +52,7 @@ public_header(site_title(), 'home', setting('hero_message'), true);
 <section class="cover" id="home">
     <div class="cover-motion<?= $heroBg ? ' has-photo' : '' ?>" aria-hidden="true">
         <?php if ($heroBg): ?>
-            <img class="cover-motion-photo" src="<?= e($heroBg) ?>" alt="">
+            <img class="cover-motion-photo" src="<?= e($heroBg) ?>" alt="" fetchpriority="high" decoding="async">
         <?php endif; ?>
         <span class="cover-motion-mark"><?= e(class_grade()) ?></span>
         <span class="cover-motion-glow cover-motion-glow-a"></span>
