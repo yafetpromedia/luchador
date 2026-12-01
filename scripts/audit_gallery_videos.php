@@ -62,6 +62,18 @@ file_put_contents($real, pack('N', 24) . 'ftyp' . 'isom' . pack('N', 0) . 'isomm
 file_put_contents($php, "<?php echo 'ftypisom';");
 $check('text that mentions ftyp is not an MP4', upload_is_mp4($loose) === false);
 $check('ftyp box at offset 4 is an MP4', upload_is_mp4($real) === true);
+$fast = tempnam(sys_get_temp_dir(), 'luchador-fast');
+$ftyp = pack('N', 24) . 'ftyp' . 'isom' . pack('N', 0) . 'isommp41';
+$mdat = pack('N', 16) . 'mdat' . 'HELLO!!!';
+$stco = pack('N', 20) . 'stco' . pack('N', 0) . pack('N', 1) . pack('N', 32);
+$moov = pack('N', 28) . 'moov' . $stco;
+file_put_contents($fast, $ftyp . $mdat . $moov);
+$check('fast start moves the index ahead of the picture', video_faststart($fast) === true);
+$rebuilt = (string) file_get_contents($fast);
+$check('fast start keeps the picture bytes', str_contains($rebuilt, 'HELLO!!!'));
+$check('fast start puts the index before the picture', strpos($rebuilt, 'moov') !== false && strpos($rebuilt, 'moov') < strpos($rebuilt, 'mdat'));
+$check('fast start updates the picture offset', substr($rebuilt, strpos($rebuilt, 'stco') + 12, 4) === pack('N', 60));
+@unlink($fast);
 $check('PHP source is not an MP4', upload_is_mp4($php) === false);
 @unlink($loose);
 @unlink($real);
@@ -179,7 +191,7 @@ foreach (published_tiktok_videos() as $row) {
 
 $order = gallery_order_sql();
 $check('gallery sorts by date, then display order', str_contains($order, 'taken_on DESC') && str_contains($order, 'display_order ASC'));
-$check('public gallery shows twelve photos', gallery_public_limit() === 12);
+$check('public gallery shows fourteen photos', gallery_public_limit() === 14);
 $check('a TikTok address is not used as a caption', video_visible_caption('https://www.tiktok.com/@senior_2k27/video/12345678') === '');
 $check('a real caption is kept', video_visible_caption('Senior night') === 'Senior night');
 $photo = static function (int $id, string $caption, int $spot, string $category, string $date): array {
@@ -205,19 +217,19 @@ $mainEnd = strpos($html, 'data-album-more');
 $main = $mainEnd === false ? $html : substr($html, 0, $mainEnd);
 $check('public gallery does not stretch a feature row', !str_contains($html, 'film-feature'));
 $check('spotted photos stay on the page in spot order', str_contains($main, 'Photo 1') && str_contains($main, 'Photo 8') && strpos($main, 'Photo 1') < strpos($main, 'Photo 2') && strpos($main, 'Photo 8') < strpos($main, 'Photo 9'));
-$check('other photos follow the spots up to twelve', str_contains($main, 'Photo 12') && !str_contains($main, 'Photo 13'));
-$check('photos past the page open from view more', str_contains($html, 'data-album-more') && str_contains($html, 'Photo 13') && str_contains($html, 'Photo 16'));
+$check('other photos follow the spots up to fourteen', str_contains($main, 'Photo 14') && !str_contains($main, 'Photo 15'));
+$check('photos past the page open from view more', str_contains($html, 'data-album-more') && str_contains($html, 'Photo 15') && str_contains($html, 'Photo 16'));
 $check('caption is available to the lightbox', str_contains($html, 'data-caption="Photo 1"'));
 $check('photo date is available to the lightbox', str_contains($html, 'September 8, 2026'));
 $plain = [];
-for ($n = 1; $n <= 14; $n++) {
+for ($n = 1; $n <= 16; $n++) {
     $plain[] = $photo(100 + $n, 'Open ' . $n, 0, 'class', '2026-08-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT));
 }
 $plainHtml = gallery_editorial_html($plain, true);
 $plainEnd = strpos($plainHtml, 'data-album-more');
 $plainMain = $plainEnd === false ? $plainHtml : substr($plainHtml, 0, $plainEnd);
-$check('unspotted gallery keeps twelve on the page', str_contains($plainMain, 'Open 1') && str_contains($plainMain, 'Open 12') && !str_contains($plainMain, 'Open 13'));
-$check('unspotted extras stay in the popup', str_contains($plainHtml, 'Open 13') && str_contains($plainHtml, 'Open 14'));
+$check('unspotted gallery keeps fourteen on the page', str_contains($plainMain, 'Open 1') && str_contains($plainMain, 'Open 14') && !str_contains($plainMain, 'Open 15'));
+$check('unspotted extras stay in the popup', str_contains($plainHtml, 'Open 15') && str_contains($plainHtml, 'Open 16'));
 $check('category remains available to filters', str_contains($html, 'data-category="sports"'));
 $check('filter empty state is present', str_contains($html, 'data-gallery-empty'));
 

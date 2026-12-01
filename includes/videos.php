@@ -317,12 +317,13 @@ function stream_ranged_file(string $path, string $mime, string $filename, bool $
     fseek($handle, $start);
     $left = $length;
     while ($left > 0 && !feof($handle)) {
-        $chunk = fread($handle, (int) min(8192, $left));
+        $chunk = fread($handle, (int) min(1048576, $left));
         if ($chunk === false || $chunk === '') {
             break;
         }
         echo $chunk;
         $left -= strlen($chunk);
+        flush();
         if (connection_aborted()) {
             break;
         }

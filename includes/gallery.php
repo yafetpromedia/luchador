@@ -51,7 +51,7 @@ function gallery_max_spot(): int
 
 function gallery_public_limit(): int
 {
-    return 12;
+    return 14;
 }
 
 function gallery_order_sql(): string

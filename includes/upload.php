@@ -333,7 +333,182 @@ function store_video_upload(array $file): array
         return ['ok' => false, 'error' => 'The video could not be saved.'];
     }
     @chmod($dest, 0644);
+    video_faststart($dest);
     return ['ok' => true, 'path' => 'uploads/video-files/' . $name, 'filename' => $name];
+}
+
+/** Move the MP4 index to the front so playback can start without rewriting the picture. */
+function video_faststart(string $path): bool
+{
+    if (!is_file($path) || is_link($path)) {
+        return false;
+    }
+    $size = filesize($path);
+    if ($size === false || $size < 16) {
+        return false;
+    }
+    $in = fopen($path, 'rb');
+    if ($in === false) {
+        return false;
+    }
+    $boxes = [];
+    $offset = 0;
+    while ($offset + 8 <= $size) {
+        if (fseek($in, $offset) !== 0) {
+            break;
+        }
+        $header = fread($in, 8);
+        if (!is_string($header) || strlen($header) < 8) {
+            break;
+        }
+        $boxSize = unpack('N', substr($header, 0, 4))[1];
+        $type = substr($header, 4, 4);
+        $headerLen = 8;
+        if ($boxSize === 1) {
+            $extended = fread($in, 8);
+            if (!is_string($extended) || strlen($extended) < 8) {
+                break;
+            }
+            $hi = unpack('N', substr($extended, 0, 4))[1];
+            $lo = unpack('N', substr($extended, 4, 4))[1];
+            $boxSize = ($hi * 4294967296) + $lo;
+            $headerLen = 16;
+        } elseif ($boxSize === 0) {
+            $boxSize = $size - $offset;
+        }
+        if ($boxSize < $headerLen || $offset + $boxSize > $size) {
+            fclose($in);
+            return false;
+        }
+        $boxes[] = ['type' => $type, 'offset' => $offset, 'size' => $boxSize];
+        $offset += $boxSize;
+    }
+    $moov = null;
+    $mdat = null;
+    foreach ($boxes as $box) {
+        if ($box['type'] === 'moov' && $moov === null) {
+            $moov = $box;
+        }
+        if ($box['type'] === 'mdat' && $mdat === null) {
+            $mdat = $box;
+        }
+    }
+    if ($moov === null || $mdat === null || $moov['offset'] < $mdat['offset']) {
+        fclose($in);
+        return false;
+    }
+    if (fseek($in, $moov['offset']) !== 0) {
+        fclose($in);
+        return false;
+    }
+    $moovBytes = fread($in, $moov['size']);
+    if (!is_string($moovBytes) || strlen($moovBytes) !== $moov['size']) {
+        fclose($in);
+        return false;
+    }
+    $moovBytes = video_shift_chunk_offsets($moovBytes, $moov['size']);
+    $tmp = $path . '.fast';
+    $out = fopen($tmp, 'wb');
+    if ($out === false) {
+        fclose($in);
+        return false;
+    }
+    $copy = static function ($source, $target, int $from, int $length): bool {
+        if ($length < 1 || fseek($source, $from) !== 0) {
+            return $length < 1;
+        }
+        $left = $length;
+        while ($left > 0) {
+            $chunk = fread($source, (int) min(1048576, $left));
+            if (!is_string($chunk) || $chunk === '') {
+                return false;
+            }
+            if (fwrite($target, $chunk) === false) {
+                return false;
+            }
+            $left -= strlen($chunk);
+        }
+        return true;
+    };
+    $ok = true;
+    foreach ($boxes as $box) {
+        if ($box['type'] === 'ftyp' && !$copy($in, $out, $box['offset'], $box['size'])) {
+            $ok = false;
+            break;
+        }
+    }
+    if ($ok && fwrite($out, $moovBytes) === false) {
+        $ok = false;
+    }
+    if ($ok) {
+        foreach ($boxes as $box) {
+            if ($box['type'] === 'ftyp' || $box['type'] === 'moov') {
+                continue;
+            }
+            if (!$copy($in, $out, $box['offset'], $box['size'])) {
+                $ok = false;
+                break;
+            }
+        }
+    }
+    fclose($out);
+    fclose($in);
+    if (!$ok) {
+        @unlink($tmp);
+        return false;
+    }
+    $backup = $path . '.bak';
+    if (!rename($path, $backup)) {
+        @unlink($tmp);
+        return false;
+    }
+    if (!rename($tmp, $path)) {
+        @rename($backup, $path);
+        @unlink($tmp);
+        return false;
+    }
+    @unlink($backup);
+    @chmod($path, 0644);
+    return true;
+}
+
+function video_shift_chunk_offsets(string $data, int $delta): string
+{
+    $containers = ['moov' => true, 'trak' => true, 'mdia' => true, 'minf' => true, 'stbl' => true, 'edts' => true];
+    $length = strlen($data);
+    $position = 0;
+    while ($position + 8 <= $length) {
+        $size = unpack('N', substr($data, $position, 4))[1];
+        $type = substr($data, $position + 4, 4);
+        if ($size < 8 || $position + $size > $length) {
+            break;
+        }
+        if ($type === 'stco' || $type === 'co64') {
+            $count = unpack('N', substr($data, $position + 12, 4))[1];
+            $width = $type === 'co64' ? 8 : 4;
+            $at = $position + 16;
+            for ($index = 0; $index < $count; $index++) {
+                if ($at + $width > $position + $size) {
+                    break;
+                }
+                if ($width === 4) {
+                    $value = unpack('N', substr($data, $at, 4))[1] + $delta;
+                    $data = substr_replace($data, pack('N', $value % 4294967296), $at, 4);
+                } else {
+                    $hi = unpack('N', substr($data, $at, 4))[1];
+                    $lo = unpack('N', substr($data, $at + 4, 4))[1];
+                    $value = ($hi * 4294967296) + $lo + $delta;
+                    $data = substr_replace($data, pack('NN', intdiv($value, 4294967296), $value % 4294967296), $at, 8);
+                }
+                $at += $width;
+            }
+        } elseif (isset($containers[$type])) {
+            $inner = video_shift_chunk_offsets(substr($data, $position + 8, $size - 8), $delta);
+            $data = substr_replace($data, $inner, $position + 8, $size - 8);
+        }
+        $position += $size;
+    }
+    return $data;
 }
 
 function delete_upload(?string $relativePath): void
