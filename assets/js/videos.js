@@ -46,6 +46,7 @@
         const error = mac.querySelector('[data-mac-error]');
         if (error) error.dataset.default = error.textContent;
         const copy = mac.querySelector('[data-mac-copy]');
+        const download = mac.querySelector('[data-mac-download]');
         const items = Array.from(mac.querySelectorAll('[data-mac-item]'));
         let seeking = false;
 
@@ -100,12 +101,68 @@
         video.addEventListener('durationchange', paintTime);
         video.addEventListener('volumechange', paintMute);
         video.addEventListener('waiting', () => { loading.hidden = false; });
-        video.addEventListener('canplay', () => { loading.hidden = true; error.hidden = true; });
+        video.addEventListener('canplay', () => {
+            loading.hidden = true;
+            if (error && error.dataset.picture !== '1') error.hidden = true;
+        });
         video.addEventListener('playing', () => { loading.hidden = true; });
         video.addEventListener('error', () => {
             loading.hidden = true;
-            error.hidden = false;
+            if (error) {
+                error.dataset.picture = '';
+                if (error.dataset.default) error.textContent = error.dataset.default;
+                error.hidden = false;
+            }
         });
+        let sawPicture = false;
+        const notePicture = () => {
+            if (video.videoWidth > 1) {
+                sawPicture = true;
+                if (error && error.dataset.picture === '1') {
+                    error.dataset.picture = '';
+                    error.hidden = true;
+                    if (error.dataset.default) error.textContent = error.dataset.default;
+                }
+                return;
+            }
+            if (sawPicture || !error || video.currentTime < 0.4) return;
+            error.dataset.picture = '1';
+            error.hidden = false;
+            error.textContent = error.getAttribute('data-no-picture') || error.dataset.default || '';
+        };
+        const grabPreview = () => {
+            const item = items.find((entry) => entry.classList.contains('is-active'));
+            const thumb = item ? item.querySelector('.mac-thumb') : null;
+            if (!thumb || video.videoWidth < 2 || video.readyState < 2) return;
+            const key = video.currentSrc || item.getAttribute('data-src') || '';
+            if (thumb.dataset.preview === key) return;
+            const width = 160;
+            const height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            if (!ctx) return;
+            try {
+                ctx.drawImage(video, 0, 0, width, height);
+            } catch (err) {
+                return;
+            }
+            const sample = ctx.getImageData(0, 0, Math.min(8, width), Math.min(8, height)).data;
+            let bright = 0;
+            for (let i = 0; i < sample.length; i += 4) bright += sample[i] + sample[i + 1] + sample[i + 2];
+            if (bright < 40 && video.currentTime < 1) return;
+            const img = document.createElement('img');
+            img.alt = '';
+            img.decoding = 'async';
+            img.src = canvas.toDataURL('image/jpeg', 0.72);
+            thumb.dataset.preview = key;
+            thumb.replaceWith(img);
+        };
+        video.addEventListener('loadedmetadata', notePicture);
+        video.addEventListener('loadeddata', () => { notePicture(); grabPreview(); });
+        video.addEventListener('seeked', grabPreview);
+        video.addEventListener('timeupdate', () => { notePicture(); grabPreview(); });
         const stopSeeking = () => {
             if (!seeking) return;
             seeking = false;
@@ -184,6 +241,7 @@
             time.textContent = '0:00';
             video.poster = button.getAttribute('data-poster') || '';
             video.src = button.getAttribute('data-src') || '';
+            sawPicture = false;
             video.load();
             const title = button.getAttribute('data-title') || '';
             const description = button.getAttribute('data-description') || '';
@@ -191,6 +249,10 @@
             copy.querySelector('strong').textContent = title;
             if (description) copy.querySelector('p').textContent = description;
             items.forEach((item) => item.classList.toggle('is-active', item === button));
+            if (download) {
+                const href = button.getAttribute('data-download') || '';
+                if (href) download.href = href;
+            }
             paintPlay();
             paintTime();
         };
@@ -257,7 +319,7 @@
     const picks = Array.from(phone.querySelectorAll('[data-tiktok-pick]'));
     const screen = phone.querySelector('[data-phone-screen]');
     let index = 0;
-    let wantPlaying = true;
+    let wantPlaying = false;
     const paintToggle = () => {
         if (!toggle) return;
         screen.classList.toggle('is-playing', wantPlaying);
@@ -361,7 +423,7 @@
         save.setAttribute('aria-label', saved ? phone.getAttribute('data-saved') : phone.getAttribute('data-save'));
         drawer.hidden = true;
         comments.setAttribute('aria-expanded', 'false');
-        wantPlaying = true;
+        wantPlaying = false;
         paintToggle();
         picks.forEach((pick) => pick.classList.toggle('is-active', Number(pick.getAttribute('data-tiktok-pick')) === index));
     };
@@ -489,21 +551,10 @@
         showClip(index + (event.deltaY > 0 ? 1 : -1));
     }, { passive: false });
 
-    let tapTimer = 0;
-    toggle?.addEventListener('click', (event) => {
-        event.stopPropagation();
-        wantPlaying = !wantPlaying;
-        paintToggle();
-        commandPlayer(wantPlaying ? 'play' : 'pause');
-        screen.classList.add('is-tapped');
-        window.clearTimeout(tapTimer);
-        tapTimer = window.setTimeout(() => screen.classList.remove('is-tapped'), 650);
-    });
     frame.addEventListener('load', () => {
         frame.dataset.ready = '1';
         loading.hidden = true;
         window.clearTimeout(loadTimer);
-        commandPlayer(wantPlaying ? 'play' : 'pause');
     });
     frame.addEventListener('error', () => {
         loading.hidden = true;

@@ -103,6 +103,29 @@ function format_video_duration(?int $seconds): string
     return intdiv($seconds, 60) . ':' . str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
 }
 
+function can_download_hosted_video(array $row): bool
+{
+    return can_view_video_row($row) && is_logged_in();
+}
+
+function video_download_url(int $id): string
+{
+    return url('video-file.php?id=' . $id . '&kind=horizontal&part=file&download=1');
+}
+
+function video_download_filename(array $row): string
+{
+    $title = preg_replace('/[^a-zA-Z0-9]+/', '-', (string) ($row['title'] ?? 'film')) ?? 'film';
+    $title = trim($title, '-');
+    if (strlen($title) > 80) {
+        $title = rtrim(substr($title, 0, 80), '-');
+    }
+    if ($title === '') {
+        $title = 'film';
+    }
+    return $title . '-' . (int) ($row['id'] ?? 0) . '.mp4';
+}
+
 function can_view_video_row(array $row): bool
 {
     $visibility = content_visibility_of($row);
@@ -294,7 +317,7 @@ function video_byte_range(int $size, string $header): array
     return ['status' => 206, 'start' => $start, 'end' => $end];
 }
 
-function stream_ranged_file(string $path, string $mime, string $filename, bool $publicCache): void
+function stream_ranged_file(string $path, string $mime, string $filename, bool $publicCache, bool $attachment = false): void
 {
     $size = filesize($path);
     if ($size === false || $size < 1) {
@@ -302,7 +325,9 @@ function stream_ranged_file(string $path, string $mime, string $filename, bool $
         echo 'Not found.';
         exit;
     }
-    $range = video_byte_range($size, (string) ($_SERVER['HTTP_RANGE'] ?? ''));
+    $range = $attachment
+        ? ['status' => 200, 'start' => 0, 'end' => max(0, $size - 1)]
+        : video_byte_range($size, (string) ($_SERVER['HTTP_RANGE'] ?? ''));
     if ($range['status'] === 416) {
         header('Content-Range: bytes */' . $size);
         header('Accept-Ranges: bytes');
@@ -331,12 +356,15 @@ function stream_ranged_file(string $path, string $mime, string $filename, bool $
         ob_end_clean();
     }
     http_response_code($range['status']);
+    $safeName = str_replace(['"', "\r", "\n"], '', $filename);
     header('Content-Type: ' . $mime);
-    header('Accept-Ranges: bytes');
+    if (!$attachment) {
+        header('Accept-Ranges: bytes');
+    }
     header('Content-Length: ' . (string) $length);
     header('X-Content-Type-Options: nosniff');
-    header('Content-Disposition: inline; filename="' . str_replace(['"', "\r", "\n"], '', $filename) . '"');
-    header('Cache-Control: ' . ($publicCache ? 'public, max-age=86400' : 'private, no-store'));
+    header('Content-Disposition: ' . ($attachment ? 'attachment' : 'inline') . '; filename="' . $safeName . '"');
+    header('Cache-Control: ' . (!$attachment && $publicCache ? 'public, max-age=86400' : 'private, no-store'));
     if ($range['status'] === 206) {
         header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
     }
@@ -358,7 +386,7 @@ function stream_ranged_file(string $path, string $mime, string $filename, bool $
     exit;
 }
 
-function stream_video_asset(int $id, string $kind, string $part): void
+function stream_video_asset(int $id, string $kind, string $part, bool $download = false): void
 {
     $kind = $kind === 'tiktok' ? 'tiktok' : 'horizontal';
     $row = $kind === 'tiktok' ? find_tiktok_video($id) : find_horizontal_video($id);
@@ -369,13 +397,25 @@ function stream_video_asset(int $id, string $kind, string $part): void
     }
     $public = content_visibility_of($row) === 'public';
     if ($kind === 'horizontal' && $part === 'file') {
+        if ($download) {
+            if (!can_download_hosted_video($row)) {
+                require_login();
+                deny_access('You cannot download this video.');
+            }
+        }
         $path = video_safe_file((string) ($row['video_path'] ?? ''), 'video-files');
         if ($path === null) {
             http_response_code(404);
             echo 'Not found.';
             exit;
         }
-        stream_ranged_file($path, 'video/mp4', 'video-' . $id . '.mp4', $public);
+        $name = $download ? video_download_filename($row) : 'video-' . $id . '.mp4';
+        stream_ranged_file($path, 'video/mp4', $name, $public && !$download, $download);
+    }
+    if ($download) {
+        http_response_code(404);
+        echo 'Not found.';
+        exit;
     }
     $folder = $kind === 'tiktok' ? 'video-avatars' : 'video-posters';
     $column = $kind === 'tiktok' ? 'avatar_path' : 'poster_path';
@@ -426,7 +466,7 @@ function videos_public_section(): void
                     <div class="mac-display" tabindex="0">
                         <video data-mac-video preload="auto" playsinline<?php if (!empty($first['poster_path'])): ?> poster="<?= e(video_asset_url((int) $first['id'], 'image')) ?>"<?php endif; ?> src="<?= e(video_public_file_url($first)) ?>"></video>
                         <p class="mac-veil" data-mac-loading hidden><?= e(t('videos.loading')) ?></p>
-                        <p class="mac-veil mac-error" data-mac-error hidden><?= e(t('videos.unavailable')) ?></p>
+                        <p class="mac-veil mac-error" data-mac-error data-no-picture="<?= e(t('videos.no_picture')) ?>" hidden><?= e(t('videos.unavailable')) ?></p>
                         <button type="button" class="mac-play" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                         <button type="button" class="clip-nav clip-prev" data-mac-prev aria-label="<?= e(t('videos.previous')) ?>">‹</button>
                         <button type="button" class="clip-nav clip-next" data-mac-next aria-label="<?= e(t('videos.next')) ?>">›</button>
@@ -443,9 +483,14 @@ function videos_public_section(): void
                     </div>
                 </div>
                 <div class="mac-foot" aria-hidden="true"></div>
-                <div class="mac-copy" data-mac-copy>
-                    <strong><?= e((string) $first['title']) ?></strong>
-                    <?php if (!empty($first['description'])): ?><p><?= e((string) $first['description']) ?></p><?php endif; ?>
+                <div class="mac-copy-row">
+                    <div class="mac-copy" data-mac-copy>
+                        <strong><?= e((string) $first['title']) ?></strong>
+                        <?php if (!empty($first['description'])): ?><p><?= e((string) $first['description']) ?></p><?php endif; ?>
+                    </div>
+                    <?php if (can_download_hosted_video($first)): ?>
+                        <a class="btn btn-sm mac-download" data-mac-download href="<?= e(video_download_url((int) $first['id'])) ?>"><?= icon('download', 16) ?> <?= e(t('videos.download')) ?></a>
+                    <?php endif; ?>
                 </div>
                 <ol class="mac-playlist" data-mac-playlist aria-label="<?= e(t('videos.playlist')) ?>">
                     <?php foreach ($films as $i => $film): ?>
@@ -454,7 +499,7 @@ function videos_public_section(): void
                         $duration = format_video_duration(isset($film['duration_seconds']) ? (int) $film['duration_seconds'] : null);
                     ?>
                     <li>
-                        <button type="button" class="mac-item<?= $i === 0 ? ' is-active' : '' ?>" data-mac-item data-src="<?= e(video_public_file_url($film)) ?>" data-poster="<?= e(!empty($film['poster_path']) ? video_asset_url((int) $film['id'], 'image') : '') ?>" data-title="<?= e((string) $film['title']) ?>" data-description="<?= e((string) ($film['description'] ?? '')) ?>" data-meta="<?= e(trim($cat . ($duration !== '' ? ' · ' . $duration : ''))) ?>">
+                        <button type="button" class="mac-item<?= $i === 0 ? ' is-active' : '' ?>" data-mac-item data-src="<?= e(video_public_file_url($film)) ?>" data-poster="<?= e(!empty($film['poster_path']) ? video_asset_url((int) $film['id'], 'image') : '') ?>" data-title="<?= e((string) $film['title']) ?>" data-description="<?= e((string) ($film['description'] ?? '')) ?>" data-meta="<?= e(trim($cat . ($duration !== '' ? ' · ' . $duration : ''))) ?>"<?php if (can_download_hosted_video($film)): ?> data-download="<?= e(video_download_url((int) $film['id'])) ?>"<?php endif; ?>>
                             <?php if (!empty($film['poster_path'])): ?>
                                 <img src="<?= e(video_asset_url((int) $film['id'], 'image')) ?>" alt="" loading="lazy" decoding="async">
                             <?php else: ?>
@@ -501,8 +546,8 @@ function videos_public_section(): void
                     <i class="phone-side phone-volup" aria-hidden="true"></i>
                     <i class="phone-side phone-voldown" aria-hidden="true"></i>
                     <i class="phone-side phone-power" aria-hidden="true"></i>
-                    <div class="phone-screen is-playing" data-phone-screen>
-                        <iframe data-tiktok-frame title="<?= e(t('videos.tiktok_title', ['user' => $active['username']])) ?>" src="<?= e($active['embed']) ?>" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                    <div class="phone-screen" data-phone-screen>
+                        <iframe data-tiktok-frame title="<?= e(t('videos.tiktok_title', ['user' => $active['username']])) ?>" src="<?= e($active['embed']) ?>" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
                         <div class="phone-island" aria-hidden="true"></div>
                         <span class="tiktok-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.4 3.2c.5 2.6 1.9 4.4 4.4 4.9v2.7a7 7 0 0 1-4.3-1.4v6.4a5.5 5.5 0 1 1-5.5-5.5c.3 0 .7 0 1 .1v2.7a2.8 2.8 0 1 0 2 2.7V3.2h2.4z"/></svg></span>
                         <div class="phone-status" aria-hidden="true">

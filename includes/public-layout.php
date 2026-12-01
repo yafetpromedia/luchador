@@ -139,7 +139,7 @@ function public_header(string $title, string $active = 'home', string $descripti
     <meta name="twitter:description" content="<?= e($desc) ?>">
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=103">
+    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=105">
 </head>
 <body class="<?= $onePage ? 'onepage is-preloading' : '' ?>">
     <?php if ($onePage) {
@@ -329,7 +329,7 @@ function public_footer(bool $onePage = false): void
         </div>
     </footer>
     <script src="<?= e(url('assets/js/app.js')) ?>?v=22"></script>
-    <script src="<?= e(url('assets/js/videos.js')) ?>?v=8"></script>
+    <script src="<?= e(url('assets/js/videos.js')) ?>?v=10"></script>
 </body>
 </html>
     <?php

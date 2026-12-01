@@ -16,4 +16,4 @@ if ($kind === 'tiktok') {
     $part = 'image';
 }
 
-stream_video_asset(request_int('id'), $kind, $part);
+stream_video_asset(request_int('id'), $kind, $part, request_str('download') === '1');

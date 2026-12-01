@@ -5854,6 +5854,9 @@ body.auth-body .auth-submit:hover {
 }
 .mac-display:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .mac-display video {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
     width: 100%;
     height: 100%;
     object-fit: contain;
@@ -5991,7 +5994,15 @@ body.auth-body .auth-submit:hover {
     border-radius: 0 0 8px 8px;
     background: #8e8e93;
 }
-.mac-copy { margin-top: 0.9rem; }
+.mac-copy-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.9rem;
+}
+.mac-copy { margin-top: 0; min-width: 0; flex: 1; }
+.mac-download { flex: 0 0 auto; margin-top: 0.1rem; text-decoration: none; }
 .mac-copy strong { display: block; font-size: 1.05rem; }
 .mac-copy p { margin: 0.25rem 0 0; color: var(--color-text-secondary); }
 .mac-playlist {
@@ -6276,58 +6287,8 @@ body.auth-body .auth-submit:hover {
     display: none;
 }
 .phone-toggle {
-    position: absolute;
-    inset: 0;
-    z-index: 8;
-    width: 100%;
-    height: 100%;
-    display: block;
-    border: 0;
-    padding: 0;
-    border-radius: inherit;
-    background: transparent;
-    color: #fff;
-    cursor: pointer;
-    clip-path: inset(0 18% 22% 0);
-}
-.phone-screen:has(.phone-fallback:not([hidden])) .phone-toggle { display: none; }
-.phone-toggle::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 44%;
-    width: 58px;
-    height: 58px;
-    transform: translate(-50%, -50%) scale(0.86);
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.45);
-    opacity: 0;
-}
-.phone-screen:not(.is-playing) .phone-toggle::before,
-.phone-screen.is-tapped .phone-toggle::before { opacity: 1; }
-.phone-screen.is-playing .phone-toggle .mac-icon-play,
-.phone-screen:not(.is-playing) .phone-toggle .mac-icon-pause { display: none; }
-.phone-toggle .mac-icon-play,
-.phone-toggle .mac-icon-pause {
-    position: absolute;
-    left: 50%;
-    top: 44%;
-    opacity: 0;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-}
-.phone-screen:not(.is-playing) .phone-toggle .mac-icon-play,
-.phone-screen.is-tapped.is-playing .phone-toggle .mac-icon-pause { opacity: 1; }
-.phone-toggle .mac-icon-play {
-    border-width: 14px 0 14px 22px;
-    margin: 0;
-    transform: translate(-40%, -50%);
-}
-.phone-toggle .mac-icon-pause {
-    width: 18px;
-    height: 22px;
-    border-left-width: 5px;
-    border-right-width: 5px;
-    transform: translate(-50%, -50%);
+    display: none;
+    pointer-events: none;
 }
 .phone-caption {
     position: absolute;
