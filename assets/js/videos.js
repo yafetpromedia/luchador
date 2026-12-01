@@ -18,7 +18,7 @@
     if (mac) {
         const video = mac.querySelector('[data-mac-video]');
         const display = mac.querySelector('.mac-display');
-        const play = mac.querySelector('[data-mac-play]');
+        const plays = Array.from(mac.querySelectorAll('[data-mac-play]'));
         const time = mac.querySelector('[data-mac-time]');
         const duration = mac.querySelector('[data-mac-duration]');
         const seek = mac.querySelector('[data-mac-seek]');
@@ -43,7 +43,18 @@
         const paintPlay = () => {
             const playing = !video.paused && !video.ended;
             display.classList.toggle('is-playing', playing);
-            play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+            plays.forEach((button) => {
+                const label = playing ? (button.getAttribute('data-pause') || 'Pause') : (button.getAttribute('data-play') || 'Play');
+                button.setAttribute('aria-label', label);
+            });
+        };
+        const togglePlay = () => {
+            if (video.paused || video.ended) {
+                const attempt = video.play();
+                if (attempt && typeof attempt.catch === 'function') attempt.catch(() => {});
+            } else {
+                video.pause();
+            }
         };
         const paintMute = () => {
             const silent = video.muted || video.volume === 0;
@@ -59,10 +70,13 @@
             }
         };
 
-        play.addEventListener('click', () => {
-            if (video.paused) video.play().catch(() => {});
-            else video.pause();
+        plays.forEach((button) => {
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                togglePlay();
+            });
         });
+        video.addEventListener('click', togglePlay);
         video.addEventListener('play', paintPlay);
         video.addEventListener('pause', paintPlay);
         video.addEventListener('ended', paintPlay);
@@ -130,7 +144,7 @@
             if (event.target.closest('input, textarea, a, button')) return;
             if (event.key === ' ' || event.key === 'k') {
                 event.preventDefault();
-                play.click();
+                togglePlay();
             } else if (event.key === 'ArrowRight') {
                 event.preventDefault();
                 video.currentTime = Math.min(video.duration || video.currentTime, video.currentTime + 5);
@@ -237,7 +251,8 @@
             loading.hidden = true;
         }
         user.textContent = clip.username ? '@' + clip.username : '';
-        caption.textContent = clip.caption || '';
+        const rawCaption = (clip.caption || '').trim();
+        caption.textContent = /tiktok\.com/i.test(rawCaption) || /^https?:\/\//i.test(rawCaption) ? '' : rawCaption;
         category.textContent = clip.category || '';
         category.hidden = !clip.category;
         if (clip.avatar) {

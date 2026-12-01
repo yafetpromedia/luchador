@@ -178,7 +178,10 @@ foreach (published_tiktok_videos() as $row) {
 }
 
 $order = gallery_order_sql();
-$check('gallery pins sort before newest photos', str_contains($order, 'display_order') && str_contains($order, 'id DESC'));
+$check('gallery sorts by date, then display order', str_contains($order, 'taken_on DESC') && str_contains($order, 'display_order ASC'));
+$check('public gallery shows twelve photos', gallery_public_limit() === 12);
+$check('a TikTok address is not used as a caption', video_visible_caption('https://www.tiktok.com/@senior_2k27/video/12345678') === '');
+$check('a real caption is kept', video_visible_caption('Senior night') === 'Senior night');
 $photo = static function (int $id, string $caption, int $spot, string $category, string $date): array {
     return [
         'id' => $id,
@@ -193,20 +196,18 @@ $photo = static function (int $id, string $caption, int $spot, string $category,
         'download_for' => 'none',
     ];
 };
-$html = gallery_editorial_html([
-    $photo(1, 'Spot one', 1, 'class', '2026-01-02'),
-    $photo(4, 'Spot four', 4, 'events', '2026-02-02'),
-    $photo(9, 'Newest day', 0, 'sports', '2026-09-16'),
-    $photo(3, 'Older day', 0, 'sports', '2026-03-01'),
-], true);
-$feature = (string) strstr($html, '<div class="film-masonry">', true);
+$dated = [];
+for ($n = 1; $n <= 16; $n++) {
+    $dated[] = $photo($n, 'Photo ' . $n, $n, 'sports', '2026-09-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT));
+}
+$html = gallery_editorial_html($dated, true);
 $masonry = (string) strstr($html, '<div class="film-masonry">');
-$check('spot 1 is placed in the feature row', str_contains($feature, 'Spot one'));
-$check('spot 4 stays out of the feature row', !str_contains($feature, 'Spot four'));
-$check('spot 4 remains ahead of unpinned photos', strpos($masonry, 'Spot four') !== false && strpos($masonry, 'Spot four') < strpos($masonry, 'Newest day'));
-$check('newer unpinned photo stays ahead of the older one', strpos($masonry, 'Newest day') < strpos($masonry, 'Older day'));
-$check('caption is available to the lightbox', str_contains($html, 'data-caption="Newest day"'));
-$check('photo date is available to the lightbox', str_contains($html, 'September 16, 2026'));
+$check('public gallery does not stretch a feature row', !str_contains($html, 'film-feature'));
+$check('public gallery keeps the first photo', str_contains($masonry, 'Photo 1'));
+$check('public gallery stops at twelve photos', str_contains($masonry, 'Photo 12') && !str_contains($masonry, 'Photo 13'));
+$check('photos stay in the supplied order', strpos($masonry, 'Photo 1') < strpos($masonry, 'Photo 2'));
+$check('caption is available to the lightbox', str_contains($html, 'data-caption="Photo 1"'));
+$check('photo date is available to the lightbox', str_contains($html, 'September 12, 2026'));
 $check('category remains available to filters', str_contains($html, 'data-category="sports"'));
 $check('filter empty state is present', str_contains($html, 'data-gallery-empty'));
 

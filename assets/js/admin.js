@@ -180,6 +180,128 @@
         }, true);
     });
 
+    const formatBytes = (bytes) => {
+        const size = Math.max(0, Number(bytes) || 0);
+        if (size < 1024) return size + ' B';
+        if (size < 1048576) return (size / 1024).toFixed(size < 10240 ? 1 : 0) + ' KB';
+        if (size < 1073741824) return (size / 1048576).toFixed(size < 10485760 ? 1 : 0) + ' MB';
+        return (size / 1073741824).toFixed(2) + ' GB';
+    };
+
+    document.querySelectorAll('form[data-upload-progress]').forEach((form) => {
+        const fileInput = form.querySelector('input[type="file"][name="video"]');
+        const panel = form.querySelector('[data-upload-status]');
+        const bar = panel ? panel.querySelector('.upload-progress-bar') : null;
+        const meta = panel ? panel.querySelector('.upload-progress-meta') : null;
+        if (!fileInput || !panel || !bar || !meta) return;
+
+        const setProgress = (loaded, total, saving) => {
+            panel.hidden = false;
+            const known = total > 0;
+            const pct = known ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+            bar.style.width = (saving ? 100 : pct) + '%';
+            panel.classList.toggle('is-saving', !!saving);
+            if (saving) {
+                meta.textContent = 'Upload finished. Saving the video…';
+                return;
+            }
+            meta.textContent = known
+                ? 'Uploading ' + pct + '% · ' + formatBytes(loaded) + ' of ' + formatBytes(total)
+                : 'Uploading ' + formatBytes(loaded) + '…';
+        };
+
+        const failUpload = (message) => {
+            panel.hidden = false;
+            panel.classList.add('is-error');
+            panel.classList.remove('is-saving');
+            meta.textContent = message;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('is-loading');
+                if (btn.dataset.label) btn.textContent = btn.dataset.label;
+            }
+            form.removeAttribute('aria-busy');
+        };
+
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files && fileInput.files[0];
+            panel.classList.remove('is-error', 'is-saving');
+            bar.style.width = '0%';
+            if (!file) {
+                panel.hidden = true;
+                meta.textContent = '';
+                return;
+            }
+            panel.hidden = false;
+            meta.textContent = file.name + ' · ' + formatBytes(file.size) + '. Progress appears when you save.';
+        });
+
+        form.addEventListener('submit', (event) => {
+            if (!form.checkValidity()) return;
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn && !btn.disabled) {
+                btn.disabled = true;
+                btn.classList.add('is-loading');
+                btn.dataset.label = btn.textContent || '';
+                btn.textContent = 'Uploading…';
+            }
+            form.setAttribute('aria-busy', 'true');
+            panel.classList.remove('is-error');
+            setProgress(0, file.size, false);
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', form.getAttribute('action') || window.location.href);
+            xhr.withCredentials = true;
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.upload.addEventListener('progress', (progress) => {
+                if (progress.lengthComputable) {
+                    setProgress(progress.loaded, progress.total, false);
+                } else {
+                    setProgress(progress.loaded, 0, false);
+                }
+            });
+            xhr.upload.addEventListener('load', () => {
+                setProgress(file.size, file.size, true);
+                if (btn) btn.textContent = 'Saving…';
+            });
+            xhr.addEventListener('load', () => {
+                let payload = null;
+                try {
+                    payload = JSON.parse(xhr.responseText);
+                } catch (err) {
+                    payload = null;
+                }
+                if (xhr.status >= 200 && xhr.status < 300 && payload && payload.redirect) {
+                    window.location.assign(payload.redirect);
+                    return;
+                }
+                if (xhr.status >= 200 && xhr.status < 400 && !payload) {
+                    window.location.assign(xhr.responseURL || window.location.href);
+                    return;
+                }
+                if (xhr.status === 413) {
+                    failUpload('This video is larger than the server allows.');
+                    return;
+                }
+                failUpload('The upload did not finish. Try again.');
+            });
+            xhr.addEventListener('error', () => {
+                failUpload('The upload stopped. Check your connection and try again.');
+            });
+            xhr.addEventListener('abort', () => {
+                failUpload('The upload was cancelled.');
+            });
+            xhr.send(new FormData(form));
+        });
+    });
+
     document.querySelectorAll('form[data-loading]').forEach((form) => {
         form.addEventListener('submit', () => {
             const btn = form.querySelector('button[type="submit"]');

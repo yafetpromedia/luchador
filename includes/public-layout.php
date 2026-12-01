@@ -48,7 +48,7 @@ function public_header(string $title, string $active = 'home', string $descripti
     <?php endif; ?>
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=89">
+    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=92">
 </head>
 <body class="<?= $onePage ? 'onepage is-preloading' : '' ?>">
     <?php if ($onePage) {
@@ -238,7 +238,7 @@ function public_footer(bool $onePage = false): void
         </div>
     </footer>
     <script src="<?= e(url('assets/js/app.js')) ?>?v=19"></script>
-    <script src="<?= e(url('assets/js/videos.js')) ?>?v=1"></script>
+    <script src="<?= e(url('assets/js/videos.js')) ?>?v=2"></script>
 </body>
 </html>
     <?php

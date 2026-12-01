@@ -25,6 +25,15 @@ function parse_tiktok_video_url(string $url): array
     ];
 }
 
+function video_visible_caption(string $caption): string
+{
+    $caption = trim($caption);
+    if ($caption === '' || preg_match('#https?://|tiktok\.com#i', $caption)) {
+        return '';
+    }
+    return $caption;
+}
+
 function tiktok_player_url(string $videoId): string
 {
     if (!preg_match('/^\d{8,30}$/', $videoId)) {
@@ -391,8 +400,9 @@ function videos_public_section(): void
                         <video data-mac-video preload="metadata" playsinline<?php if (!empty($first['poster_path'])): ?> poster="<?= e(video_asset_url((int) $first['id'], 'image')) ?>"<?php endif; ?> src="<?= e(video_asset_url((int) $first['id'], 'file')) ?>"></video>
                         <p class="mac-veil" data-mac-loading hidden><?= e(t('videos.loading')) ?></p>
                         <p class="mac-veil mac-error" data-mac-error hidden><?= e(t('videos.unavailable')) ?></p>
+                        <button type="button" class="mac-play" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                         <div class="mac-controls">
-                            <button type="button" data-mac-play aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
+                            <button type="button" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
                             <span data-mac-time>0:00</span>
                             <input data-mac-seek type="range" min="0" max="1000" value="0" aria-label="<?= e(t('videos.seek')) ?>">
                             <span data-mac-duration><?= e(format_video_duration(isset($first['duration_seconds']) ? (int) $first['duration_seconds'] : null) ?: '0:00') ?></span>
@@ -447,7 +457,7 @@ function videos_public_section(): void
                         'url' => $page,
                         'username' => (string) ($clip['username'] ?? ''),
                         'avatar' => !empty($clip['avatar_path']) ? video_asset_url((int) $clip['id'], 'image', 'tiktok') : '',
-                        'caption' => (string) ($clip['caption'] ?? ''),
+                        'caption' => video_visible_caption((string) ($clip['caption'] ?? '')),
                         'category' => (string) ($categories[(string) ($clip['category'] ?? '')] ?? ''),
                         'likes' => max(0, (int) ($clip['like_count'] ?? 0)),
                     ];
@@ -479,13 +489,11 @@ function videos_public_section(): void
                             <button type="button" data-tiktok-comments aria-expanded="false" aria-label="<?= e(t('videos.comments')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v9H8l-3 3z"/></svg></button>
                             <button type="button" data-tiktok-save aria-pressed="false" aria-label="<?= e(t('videos.save')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-3-5 3z"/></svg></button>
                             <button type="button" data-tiktok-share aria-label="<?= e(t('videos.share')) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5 10 14"/><path d="M16 13v5H5V8h5"/></svg></button>
-                            <span class="vinyl" data-tiktok-vinyl aria-hidden="true"></span>
                         </div>
                         <div class="phone-caption">
                             <strong data-tiktok-user>@<?= e($active['username']) ?></strong>
-                            <p data-tiktok-caption><?= e($active['caption']) ?></p>
+                            <p data-tiktok-caption><?= e(video_visible_caption((string) $active['caption'])) ?></p>
                             <p class="phone-event" data-tiktok-category><?= e($active['category']) ?></p>
-                            <a data-tiktok-open href="<?= e($active['url']) ?>" target="_blank" rel="noopener noreferrer"><?= e(t('videos.open_tiktok')) ?></a>
                         </div>
                         <div class="phone-drawer" data-tiktok-drawer hidden>
                             <div class="phone-drawer-head">

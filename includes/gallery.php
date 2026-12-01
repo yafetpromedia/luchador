@@ -49,14 +49,19 @@ function gallery_max_spot(): int
     return 8;
 }
 
+function gallery_public_limit(): int
+{
+    return 12;
+}
+
 function gallery_order_sql(): string
 {
-    if (!column_exists(db(), 'gallery', 'display_order')) {
-        return 'id DESC';
+    $tail = column_exists(db(), 'gallery', 'display_order') ? 'display_order ASC, id DESC' : 'id DESC';
+    if (!column_exists(db(), 'gallery', 'taken_on')) {
+        return $tail;
     }
-    $max = gallery_max_spot();
-    // Featured slots 1–N first, then newest uploads.
-    return '(CASE WHEN display_order BETWEEN 1 AND ' . $max . ' THEN display_order ELSE 999 END) ASC, id DESC';
+    // Newest photo date first, then the admin display order.
+    return '(taken_on IS NULL) ASC, taken_on DESC, ' . $tail;
 }
 
 function gallery_display_order(array $row): int
@@ -246,37 +251,19 @@ function gallery_grid_html(array $items, bool $includeCategory = false, int $pre
 
 function gallery_editorial_html(array $items, bool $includeCategory): string
 {
-    $pins = [];
-    $rest = [];
-    foreach ($items as $item) {
+    $tiles = [];
+    foreach (array_slice($items, 0, gallery_public_limit()) as $item) {
         $tile = gallery_photo_tile($item, $includeCategory, true);
-        if ($tile === '') {
-            continue;
-        }
-        $spot = gallery_display_order($item);
-        if ($spot >= 1 && $spot <= 3) {
-            $pins[] = $tile;
-        } else {
-            $rest[] = $tile;
+        if ($tile !== '') {
+            $tiles[] = $tile;
         }
     }
-    if ($pins === [] && $rest === []) {
+    if ($tiles === []) {
         return '';
     }
 
     $html = '<div class="gallery-grid-wrap film" data-gallery-grid data-download-label="' . e(t('gallery.download')) . '">';
-    if ($pins !== []) {
-        $solo = count($pins) === 1 ? ' is-solo' : '';
-        $html .= '<div class="film-feature' . $solo . '">';
-        $html .= $pins[0];
-        if (count($pins) > 1) {
-            $html .= '<div class="film-feature-side">' . implode('', array_slice($pins, 1)) . '</div>';
-        }
-        $html .= '</div>';
-    }
-    if ($rest !== []) {
-        $html .= '<div class="film-masonry">' . implode('', $rest) . '</div>';
-    }
+    $html .= '<div class="film-masonry">' . implode('', $tiles) . '</div>';
     $html .= '<p class="film-empty" hidden data-gallery-empty>' . e(t('gallery.empty_filter')) . '</p>';
     $html .= '</div>';
     return $html;

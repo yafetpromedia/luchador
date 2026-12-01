@@ -8,6 +8,16 @@ require_once dirname(__DIR__) . '/includes/videos.php';
 
 admin_boot(['videos.view', 'videos.manage']);
 
+function videos_finish(string $path): void
+{
+    $ajax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+    if ($ajax) {
+        json_response(['ok' => true, 'redirect' => url($path)]);
+    }
+    header('Location: ' . (preg_match('#^https?://#i', $path) ? $path : url($path)));
+    exit;
+}
+
 $tab = request_str('tab') === 'tiktok' ? 'tiktok' : 'horizontal';
 $editFilm = null;
 $editClip = null;
@@ -26,7 +36,7 @@ if (is_post()) {
     $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
     if ($length > 0 && $_POST === [] && $_FILES === []) {
         flash_set('error', 'The upload is larger than the server allows. Raise upload_max_filesize and post_max_size, then try again.');
-        redirect('admin/videos.php');
+        videos_finish('admin/videos.php');
     }
     require_csrf();
     require_permission('videos.manage');
@@ -42,7 +52,7 @@ if (is_post()) {
             delete_upload((string) ($row['poster_path'] ?? ''));
             log_audit('video.delete', 'horizontal_video', (int) $row['id'], (string) ($row['title'] ?? ''));
             flash_set('success', 'Video deleted.');
-            redirect('admin/videos.php?tab=horizontal');
+            videos_finish('admin/videos.php?tab=horizontal');
         }
         if ($action === 'delete_tiktok') {
             $row = find_tiktok_video(request_int('id'));
@@ -53,7 +63,7 @@ if (is_post()) {
             delete_upload((string) ($row['avatar_path'] ?? ''));
             log_audit('video.delete', 'tiktok_video', (int) $row['id'], (string) ($row['video_id'] ?? ''));
             flash_set('success', 'TikTok video deleted.');
-            redirect('admin/videos.php?tab=tiktok');
+            videos_finish('admin/videos.php?tab=tiktok');
         }
         if ($action === 'save_horizontal') {
             $id = posted('id') !== '' ? (int) posted('id') : 0;
@@ -134,7 +144,7 @@ if (is_post()) {
             if ($previousPoster !== '' && $previousPoster !== $posterPath) {
                 delete_upload($previousPoster);
             }
-            redirect('admin/videos.php?tab=horizontal');
+            videos_finish('admin/videos.php?tab=horizontal');
             } catch (Throwable $saveError) {
                 discard_new_uploads($uploaded);
                 throw $saveError;
@@ -214,7 +224,7 @@ if (is_post()) {
             if ($previousAvatar !== '' && $previousAvatar !== $avatar) {
                 delete_upload($previousAvatar);
             }
-            redirect('admin/videos.php?tab=tiktok');
+            videos_finish('admin/videos.php?tab=tiktok');
             } catch (Throwable $saveError) {
                 discard_new_uploads($uploaded);
                 throw $saveError;
@@ -222,11 +232,11 @@ if (is_post()) {
         }
     } catch (InvalidArgumentException $e) {
         flash_set('error', $e->getMessage());
-        redirect('admin/videos.php?tab=' . (str_contains($action, 'tiktok') ? 'tiktok' : 'horizontal'));
+        videos_finish('admin/videos.php?tab=' . (str_contains($action, 'tiktok') ? 'tiktok' : 'horizontal'));
     } catch (Throwable $e) {
         app_log($e->getMessage());
         flash_set('error', 'Unable to save changes. Please try again.');
-        redirect('admin/videos.php');
+        videos_finish('admin/videos.php');
     }
 }
 
@@ -252,7 +262,7 @@ admin_page_head('Horizontal videos are hosted here. TikTok entries stay on TikTo
 <?php if (can('videos.manage')): ?>
 <div class="panel">
     <h2><?= $editFilm ? 'Edit hosted video' : 'Add hosted video' ?></h2>
-    <form method="post" enctype="multipart/form-data" data-loading>
+    <form method="post" enctype="multipart/form-data" data-loading data-upload-progress>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_horizontal">
         <input type="hidden" name="id" value="<?= e((string) ($editFilm['id'] ?? '')) ?>">
@@ -282,6 +292,10 @@ admin_page_head('Horizontal videos are hosted here. TikTok entries stay on TikTo
             <?php if (!empty($editFilm['poster_path'])): ?>
             <div class="form-group"><label><input type="checkbox" name="remove_poster" value="1"> Remove current poster</label></div>
             <?php endif; ?>
+        </div>
+        <div class="upload-progress" data-upload-status hidden>
+            <div class="upload-progress-track" aria-hidden="true"><span class="upload-progress-bar"></span></div>
+            <p class="upload-progress-meta" aria-live="polite"></p>
         </div>
         <div class="form-actions" style="margin-top:1rem">
             <button class="btn" type="submit"><?= $editFilm ? 'Save video' : 'Add video' ?></button>

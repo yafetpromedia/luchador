@@ -1519,12 +1519,18 @@ textarea {
 }
 textarea { min-height: 128px; resize: vertical; line-height: 1.5; }
 select {
+    height: 46px;
+    max-height: 46px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.85rem center;
     background-size: 16px;
     padding-right: 2.5rem;
     cursor: pointer;
+}
+.form-group > select {
+    flex: 0 0 auto;
+    align-self: stretch;
 }
 input::placeholder,
 textarea::placeholder { color: #a1a1aa; }
@@ -5846,6 +5852,7 @@ body.auth-body .auth-submit:hover {
 .mac-veil {
     position: absolute;
     inset: 0;
+    z-index: 3;
     display: grid;
     place-items: center;
     margin: 0;
@@ -5858,6 +5865,7 @@ body.auth-body .auth-submit:hover {
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 3;
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -5897,6 +5905,45 @@ body.auth-body .auth-submit:hover {
 }
 .mac-display.is-playing .mac-icon-play,
 .mac-display:not(.is-playing) .mac-icon-pause { display: none; }
+.mac-play {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    z-index: 2;
+    width: 4.25rem;
+    height: 4.25rem;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(17, 17, 19, 0.62);
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 0.18s ease, background-color 0.18s ease;
+}
+.mac-play:hover,
+.mac-play:focus-visible { background: rgba(17, 17, 19, 0.82); }
+.mac-play .mac-icon-play {
+    border-width: 11px 0 11px 18px;
+    margin-left: 4px;
+}
+.mac-play .mac-icon-pause {
+    width: 16px;
+    height: 18px;
+    border-left-width: 5px;
+    border-right-width: 5px;
+}
+.mac-display.is-playing .mac-play {
+    opacity: 0;
+}
+.mac-display.is-playing:hover .mac-play,
+.mac-display.is-playing:focus-within .mac-play {
+    opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+    .mac-play { transition: none; }
+}
 .mac-foot {
     height: 14px;
     margin: 0 -12px;
@@ -6068,6 +6115,12 @@ body.auth-body .auth-submit:hover {
     font-size: 0.62rem;
 }
 .phone-avatar[aria-pressed="true"] span { background: #3f3f46; }
+.phone-rail,
+.phone-shade,
+.phone-caption,
+.vinyl {
+    display: none;
+}
 .phone-caption {
     position: absolute;
     left: 0.8rem;
