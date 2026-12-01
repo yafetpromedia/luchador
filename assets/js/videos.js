@@ -265,8 +265,27 @@
     };
     const commandPlayer = (type) => {
         if (!frame.contentWindow || !embedOk(frame.getAttribute('src') || '')) return;
-        frame.contentWindow.postMessage({ type: type, 'x-tiktok-player': true }, 'https://www.tiktok.com');
+        frame.contentWindow.postMessage({ type: type, value: null, 'x-tiktok-player': true }, 'https://www.tiktok.com');
     };
+    window.addEventListener('message', (event) => {
+        if (event.origin !== 'https://www.tiktok.com') return;
+        let data = event.data;
+        if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (err) { return; }
+        }
+        if (!data || data['x-tiktok-player'] !== true) return;
+        if (data.type === 'onPlayerReady') {
+            frame.dataset.ready = '1';
+            commandPlayer(wantPlaying ? 'play' : 'pause');
+        } else if (data.type === 'onStateChange') {
+            const playing = Number(data.value) === 1;
+            const paused = Number(data.value) === 2 || Number(data.value) === 0;
+            if (playing || paused) {
+                wantPlaying = playing;
+                paintToggle();
+            }
+        }
+    });
 
     const store = {
         get(key) {

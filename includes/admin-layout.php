@@ -60,7 +60,7 @@ function admin_header(string $title, string $active = 'index', string $bodyClass
     <title><?= e($title) ?> · <?= e(class_name()) ?> <?= e(t('admin.brand')) ?></title>
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=99">
+    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=100">
     <link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>?v=49">
 </head>
 <body class="<?= e($bodyClass) ?>">

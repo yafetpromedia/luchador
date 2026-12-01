@@ -3,3 +3,9 @@ Options -Indexes
 <FilesMatch "^(?![a-f0-9]{32}\.mp4$).*">
     Require all denied
 </FilesMatch>
+<IfModule mod_headers.c>
+    <FilesMatch "^[a-f0-9]{32}\.mp4$">
+        Header set Accept-Ranges "bytes"
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>

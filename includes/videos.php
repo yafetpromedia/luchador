@@ -174,6 +174,18 @@ function video_public_file_url(array $row): string
 {
     $relative = str_replace('\\', '/', trim((string) ($row['video_path'] ?? '')));
     if (preg_match('#^uploads/video-files/[a-f0-9]{32}\.mp4$#', $relative)) {
+        $full = APP_ROOT . '/' . $relative;
+        if (is_file($full) && !is_link($full)) {
+            $lock = fopen($full . '.lock', 'c');
+            if ($lock !== false && flock($lock, LOCK_EX | LOCK_NB)) {
+                video_faststart($full);
+                flock($lock, LOCK_UN);
+                fclose($lock);
+                @unlink($full . '.lock');
+            } elseif ($lock !== false) {
+                fclose($lock);
+            }
+        }
         return url($relative);
     }
     return video_asset_url((int) ($row['id'] ?? 0), 'file');
