@@ -73,7 +73,7 @@ $oversize = store_video_upload([
     'error' => UPLOAD_ERR_OK,
     'size' => video_upload_max_bytes() + 1,
 ]);
-$check('MP4 over 80MB is rejected', $oversize['ok'] === false);
+$check('MP4 over the upload limit is rejected', $oversize['ok'] === false);
 $iniLimit = store_video_upload([
     'name' => 'clip.mp4',
     'tmp_name' => '',
@@ -204,9 +204,9 @@ $html = gallery_editorial_html($dated, true);
 $mainEnd = strpos($html, 'data-album-more');
 $main = $mainEnd === false ? $html : substr($html, 0, $mainEnd);
 $check('public gallery does not stretch a feature row', !str_contains($html, 'film-feature'));
-$check('spotted photos stay on the page in spot order', str_contains($main, 'Photo 1') && str_contains($main, 'Photo 8') && strpos($main, 'Photo 1') < strpos($main, 'Photo 2'));
-$check('photos without a spot leave the main grid', !str_contains($main, 'Photo 9'));
-$check('other photos open from view more', str_contains($html, 'data-album-more') && str_contains($html, 'Photo 9') && str_contains($html, 'Photo 16'));
+$check('spotted photos stay on the page in spot order', str_contains($main, 'Photo 1') && str_contains($main, 'Photo 8') && strpos($main, 'Photo 1') < strpos($main, 'Photo 2') && strpos($main, 'Photo 8') < strpos($main, 'Photo 9'));
+$check('other photos follow the spots up to twelve', str_contains($main, 'Photo 12') && !str_contains($main, 'Photo 13'));
+$check('photos past the page open from view more', str_contains($html, 'data-album-more') && str_contains($html, 'Photo 13') && str_contains($html, 'Photo 16'));
 $check('caption is available to the lightbox', str_contains($html, 'data-caption="Photo 1"'));
 $check('photo date is available to the lightbox', str_contains($html, 'September 8, 2026'));
 $plain = [];

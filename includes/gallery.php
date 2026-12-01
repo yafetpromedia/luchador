@@ -190,15 +190,7 @@ function gallery_photo_tile(array $item, bool $includeCategory = false, bool $ed
     if (!$editorial) {
         return '<a ' . gallery_lightbox_attrs($item, $includeCategory) . '>' . $img . '</a>';
     }
-    $caption = trim((string) ($item['caption'] ?? ''));
-    $label = $caption !== '' ? $caption : $alt;
-    $date = trim((string) ($item['taken_on'] ?? ''));
-    $meta = '<span class="film-cap"><strong>' . e($label) . '</strong>';
-    if ($date !== '') {
-        $meta .= '<em>' . e(format_date($date)) . '</em>';
-    }
-    $meta .= '</span>';
-    return '<a class="film-shot" ' . gallery_lightbox_attrs($item, $includeCategory) . '>' . $img . $meta . '</a>';
+    return '<a class="film-shot" ' . gallery_lightbox_attrs($item, $includeCategory) . '>' . $img . '</a>';
 }
 
 /**
@@ -250,8 +242,8 @@ function gallery_grid_html(array $items, bool $includeCategory = false, int $pre
 }
 
 /**
- * Spotted photos stay in spot order on the page. Photos without a spot
- * open from View more. With no spots, the first 12 stay on the page.
+ * Spotted photos come first, in spot order. Other photos fill the page
+ * up to the public limit. Anything past that opens from View more.
  *
  * @return array{0: array, 1: array}
  */
@@ -270,11 +262,14 @@ function gallery_public_groups(array $items): array
         $order = gallery_display_order($a) <=> gallery_display_order($b);
         return $order !== 0 ? $order : ((int) ($b['id'] ?? 0)) <=> ((int) ($a['id'] ?? 0));
     });
-    if ($spots !== []) {
-        return [$spots, $rest];
-    }
     $limit = gallery_public_limit();
-    return [array_slice($rest, 0, $limit), array_slice($rest, $limit)];
+    $shown = $spots;
+    $room = $limit - count($shown);
+    if ($room > 0) {
+        $shown = array_merge($shown, array_slice($rest, 0, $room));
+        $rest = array_slice($rest, $room);
+    }
+    return [$shown, $rest];
 }
 
 function gallery_editorial_html(array $items, bool $includeCategory): string

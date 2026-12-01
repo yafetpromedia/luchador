@@ -249,7 +249,7 @@ function rotate_image_file(string $path, int $degreesClockwise = 90): bool
 
 function video_upload_max_bytes(): int
 {
-    return 80 * 1024 * 1024;
+    return 1024 * 1024 * 1024;
 }
 
 function upload_is_mp4(string $tmp): bool
