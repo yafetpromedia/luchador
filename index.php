@@ -249,10 +249,12 @@ public_header(site_title(), 'home', setting('hero_message'), true);
                 <button type="button" class="chip<?= $key === 'all' ? ' is-active' : '' ?>" data-gallery-filter="<?= e($key) ?>"><?= e($label) ?></button>
             <?php endforeach; ?>
         </div>
-        <?= gallery_grid_html($photos, true, 12) ?>
+        <?= gallery_grid_html($photos, true, 0, true) ?>
     </div>
 </section>
 <?php endif; ?>
+
+<?php videos_public_section(); ?>
 
 <?php if ($showMemories): ?>
 <section class="section section-visual" id="memories">

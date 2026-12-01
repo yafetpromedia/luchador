@@ -18,6 +18,7 @@ function admin_nav_groups(): array
             'events' => ['label' => t('admin.calendar'), 'href' => 'admin/events.php', 'icon' => 'calendar', 'can' => ['events.view', 'events.create', 'events.edit', 'events.delete']],
             'announcements' => ['label' => t('admin.announcements'), 'href' => 'admin/announcements.php', 'icon' => 'megaphone', 'can' => ['announcements.view', 'announcements.create', 'announcements.edit', 'announcements.delete']],
             'gallery' => ['label' => t('admin.gallery'), 'href' => 'admin/gallery.php', 'icon' => 'image', 'can' => ['gallery.view', 'gallery.upload', 'gallery.edit', 'gallery.delete']],
+            'videos' => ['label' => t('admin.videos'), 'href' => 'admin/videos.php', 'icon' => 'video', 'can' => ['videos.view', 'videos.manage']],
             'memories' => ['label' => t('admin.memories'), 'href' => 'admin/memories.php', 'icon' => 'quote', 'can' => ['memories.view', 'memories.manage']],
             'spotlights' => ['label' => t('admin.spotlight'), 'href' => 'admin/spotlights.php', 'icon' => 'star', 'can' => ['spotlights.view', 'spotlights.manage']],
             'messages' => ['label' => t('admin.messages'), 'href' => 'admin/messages.php', 'icon' => 'message', 'can' => ['messages.view', 'messages.manage']],
@@ -59,7 +60,7 @@ function admin_header(string $title, string $active = 'index', string $bodyClass
     <title><?= e($title) ?> · <?= e(class_name()) ?> <?= e(t('admin.brand')) ?></title>
     <link rel="icon" href="<?= e(url('assets/images/favicon.svg')) ?>" type="image/svg+xml">
     <?php site_font_links(); ?>
-    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=84">
+    <link rel="stylesheet" href="<?= e(url('assets/css/app.css')) ?>?v=89">
     <link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>?v=48">
 </head>
 <body class="<?= e($bodyClass) ?>">
@@ -163,7 +164,7 @@ function admin_footer(): void
             </div>
         </div>
     </div>
-    <script src="<?= e(url('assets/js/app.js')) ?>?v=18"></script>
+    <script src="<?= e(url('assets/js/app.js')) ?>?v=19"></script>
     <script src="<?= e(url('assets/js/admin.js')) ?>?v=16"></script>
     <script src="<?= e(url('assets/js/culture-graph.js')) ?>?v=6"></script>
 </body>

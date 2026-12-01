@@ -100,21 +100,31 @@
                   '<button class="lightbox-nav lightbox-next" type="button" aria-label="Next">' +
                   '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></button>'
                 : '') +
-            '<div class="lightbox-stage"><div class="lightbox-spinner" aria-hidden="true"></div><img alt=""></div><p class="lightbox-caption"></p>';
+            '<div class="lightbox-stage"><div class="lightbox-spinner" aria-hidden="true"></div><img alt=""></div>' +
+            '<div class="lightbox-meta"><span class="lightbox-count"></span><span class="lightbox-date"></span></div>' +
+            '<p class="lightbox-caption"></p>';
         document.body.appendChild(lightbox);
         const lightboxImg = lightbox.querySelector('img');
         const caption = lightbox.querySelector('.lightbox-caption');
+        const countEl = lightbox.querySelector('.lightbox-count');
+        const dateEl = lightbox.querySelector('.lightbox-date');
         const downloadBtn = lightbox.querySelector('.lightbox-download');
         let index = 0;
         let loadToken = 0;
+        let touchX = 0;
+        let touchY = 0;
+
+        const visibleLinks = () => lightboxLinks.filter((link) => !link.classList.contains('is-hidden'));
 
         const setLoading = (on) => {
             lightbox.classList.toggle('is-loading', !!on);
         };
 
         const show = (i) => {
-            index = (i + lightboxLinks.length) % lightboxLinks.length;
-            const link = lightboxLinks[index];
+            const links = visibleLinks();
+            if (!links.length) return;
+            index = (i + links.length) % links.length;
+            const link = links[index];
             const nextSrc = link.getAttribute('href') || '';
             const thumbEl = link.querySelector('img');
             const thumbSrc = thumbEl?.currentSrc || thumbEl?.getAttribute('src') || '';
@@ -122,6 +132,8 @@
             setLoading(true);
             lightboxImg.alt = thumbEl?.getAttribute('alt') || '';
             caption.textContent = link.getAttribute('data-caption') || '';
+            if (countEl) countEl.textContent = (index + 1) + ' / ' + links.length;
+            if (dateEl) dateEl.textContent = link.getAttribute('data-date') || '';
             if (thumbSrc) {
                 lightboxImg.src = thumbSrc;
             }
@@ -150,13 +162,14 @@
                 }
             }
             const preload = (offset) => {
-                const other = lightboxLinks[(index + offset + lightboxLinks.length) % lightboxLinks.length];
+                const current = visibleLinks();
+                const other = current[(index + offset + current.length) % current.length];
                 const href = other?.getAttribute('href');
                 if (!href) return;
                 const img = new Image();
                 img.src = href;
             };
-            if (lightboxLinks.length > 1) {
+            if (links.length > 1) {
                 preload(1);
                 preload(-1);
             }
@@ -195,14 +208,38 @@
         });
         document.addEventListener('keydown', (event) => {
             if (!lightbox.classList.contains('is-open')) return;
-            if (event.key === 'Escape') closeLightbox();
-            if (event.key === 'ArrowLeft') show(index - 1);
-            if (event.key === 'ArrowRight') show(index + 1);
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeLightbox();
+            }
+            if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                show(index - 1);
+            }
+            if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                show(index + 1);
+            }
         });
-        lightboxLinks.forEach((link, i) => {
+        lightbox.addEventListener('touchstart', (event) => {
+            const point = event.changedTouches[0];
+            touchX = point.clientX;
+            touchY = point.clientY;
+        }, { passive: true });
+        lightbox.addEventListener('touchend', (event) => {
+            if (!lightbox.classList.contains('is-open')) return;
+            const point = event.changedTouches[0];
+            const dx = point.clientX - touchX;
+            const dy = point.clientY - touchY;
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+            show(index + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+        lightboxLinks.forEach((link) => {
             link.addEventListener('click', (event) => {
                 event.preventDefault();
-                openLightbox(i);
+                const links = visibleLinks();
+                const next = links.indexOf(link);
+                openLightbox(next < 0 ? 0 : next);
             });
         });
     }
@@ -323,6 +360,10 @@
                 const show = cat === 'all' || item.getAttribute('data-category') === cat;
                 item.classList.toggle('is-hidden', !show);
             });
+            const empty = document.querySelector('[data-gallery-empty]');
+            if (empty) {
+                empty.hidden = items.some((item) => !item.classList.contains('is-hidden'));
+            }
             refreshMoreBtn();
         });
         refreshMoreBtn();

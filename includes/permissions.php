@@ -48,6 +48,8 @@ function permission_catalog(): array
             'gallery.upload' => 'Upload photos',
             'gallery.edit' => 'Edit photos and visibility',
             'gallery.delete' => 'Delete photos',
+            'videos.view' => 'View videos',
+            'videos.manage' => 'Manage hosted and TikTok videos',
         ],
         'Class content' => [
             'timeline.view' => 'View journey',

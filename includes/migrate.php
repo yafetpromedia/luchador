@@ -947,6 +947,48 @@ function migrate_class_brand(PDO $pdo): void
     $pdo->exec("UPDATE settings SET setting_value = REPLACE(setting_value, 'Luchadore', 'Luchador')");
 }
 
+function migrate_videos(PDO $pdo): void
+{
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS horizontal_videos (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(180) NOT NULL,
+            description TEXT NULL,
+            video_path VARCHAR(255) NOT NULL,
+            poster_path VARCHAR(255) NULL,
+            category VARCHAR(40) NOT NULL DEFAULT 'class',
+            event_id INT NULL,
+            duration_seconds INT NULL,
+            display_order INT NOT NULL DEFAULT 0,
+            published TINYINT(1) NOT NULL DEFAULT 0,
+            visibility VARCHAR(20) NOT NULL DEFAULT 'private',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_horizontal_videos_pub (visibility, display_order, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS tiktok_videos (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            video_id VARCHAR(32) NOT NULL,
+            original_url VARCHAR(255) NOT NULL,
+            username VARCHAR(80) NOT NULL DEFAULT '',
+            avatar_path VARCHAR(255) NULL,
+            caption TEXT NULL,
+            category VARCHAR(40) NOT NULL DEFAULT 'class',
+            event_id INT NULL,
+            like_count INT NOT NULL DEFAULT 0,
+            display_order INT NOT NULL DEFAULT 0,
+            published TINYINT(1) NOT NULL DEFAULT 0,
+            visibility VARCHAR(20) NOT NULL DEFAULT 'private',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+            INDEX idx_tiktok_videos_pub (visibility, display_order, id),
+            UNIQUE KEY uq_tiktok_video_id (video_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+}
+
 function migrate_content_visibility(PDO $pdo): void
 {
     $tables = [
@@ -959,6 +1001,8 @@ function migrate_content_visibility(PDO $pdo): void
         'spotlights',
         'class_messages',
         'committee_members',
+        'horizontal_videos',
+        'tiktok_videos',
     ];
     foreach ($tables as $table) {
         if (!table_exists($pdo, $table)) {
@@ -1006,6 +1050,7 @@ function ensure_schema(): void
         migrate_notifications($pdo);
         migrate_interactions($pdo);
         migrate_class_brand($pdo);
+        migrate_videos($pdo);
         migrate_content_visibility($pdo);
         migrate_gallery_downloads($pdo);
         migrate_event_photos($pdo);

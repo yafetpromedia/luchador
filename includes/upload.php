@@ -100,7 +100,7 @@ function store_upload(array $file, string $folder, int $maxBytes = 0): array
     if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
         return ['ok' => false, 'error' => 'Upload folder could not be created.'];
     }
-    if (in_array($folder, ['payments', 'gallery'], true)) {
+    if (in_array($folder, ['payments', 'gallery', 'video-files', 'video-posters', 'video-avatars'], true)) {
         $deny = $dir . '/.htaccess';
         if (!is_file($deny)) {
             @file_put_contents($deny, "Require all denied\n");
@@ -245,6 +245,90 @@ function rotate_image_file(string $path, int $degreesClockwise = 90): bool
         @touch($path);
     }
     return $ok;
+}
+
+function video_upload_max_bytes(): int
+{
+    return 80 * 1024 * 1024;
+}
+
+function upload_is_mp4(string $tmp): bool
+{
+    $handle = @fopen($tmp, 'rb');
+    if ($handle === false) {
+        return false;
+    }
+    $head = fread($handle, 64);
+    fclose($handle);
+    if (!is_string($head) || strlen($head) < 16 || substr($head, 4, 4) !== 'ftyp') {
+        return false;
+    }
+    $box = unpack('N', substr($head, 0, 4));
+    $boxSize = (int) ($box[1] ?? 0);
+    // A real ftyp box starts at byte 0. Text that merely mentions "ftyp" is not an MP4.
+    if ($boxSize < 16 || $boxSize > 4096) {
+        return false;
+    }
+    $brands = ['isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'dash', 'M4V ', 'MSNV', 'mp71'];
+    $major = substr($head, 8, 4);
+    if (in_array($major, $brands, true)) {
+        return true;
+    }
+    $compat = substr($head, 16, min($boxSize, strlen($head)) - 16);
+    foreach ($brands as $brand) {
+        if (str_contains($compat, $brand)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function store_video_upload(array $file): array
+{
+    $maxBytes = video_upload_max_bytes();
+    $tooLarge = 'The video is too large. Maximum size is ' . upload_bytes_label($maxBytes) . '.';
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return ['ok' => false, 'error' => 'No video was uploaded.'];
+    }
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        return ['ok' => false, 'error' => $tooLarge];
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => 'The video could not be uploaded.'];
+    }
+    if (($file['size'] ?? 0) <= 0 || $file['size'] > $maxBytes) {
+        return ['ok' => false, 'error' => $tooLarge];
+    }
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    if ($tmp === '' || !is_uploaded_file($tmp)) {
+        return ['ok' => false, 'error' => 'Invalid upload.'];
+    }
+    $originalExt = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+    if ($originalExt !== 'mp4') {
+        return ['ok' => false, 'error' => 'Only MP4 videos are allowed.'];
+    }
+    $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+    $mimeOk = in_array($mime, ['video/mp4', 'application/mp4', 'application/octet-stream'], true);
+    if (!$mimeOk || !upload_is_mp4($tmp)) {
+        return ['ok' => false, 'error' => 'The file is not a valid MP4 video.'];
+    }
+
+    $dir = APP_ROOT . '/uploads/video-files';
+    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+        return ['ok' => false, 'error' => 'Upload folder could not be created.'];
+    }
+    $deny = $dir . '/.htaccess';
+    if (!is_file($deny)) {
+        @file_put_contents($deny, "Require all denied\n");
+    }
+    $name = bin2hex(random_bytes(16)) . '.mp4';
+    $dest = $dir . '/' . $name;
+    if (!move_uploaded_file($tmp, $dest)) {
+        return ['ok' => false, 'error' => 'The video could not be saved.'];
+    }
+    @chmod($dest, 0644);
+    return ['ok' => true, 'path' => 'uploads/video-files/' . $name, 'filename' => $name];
 }
 
 function delete_upload(?string $relativePath): void

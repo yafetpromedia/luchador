@@ -159,7 +159,12 @@ function gallery_lightbox_attrs(array $item, bool $includeCategory = false): str
 {
     $id = (int) ($item['id'] ?? 0);
     $src = $id > 0 ? gallery_photo_url($id, false, 'view') : url((string) ($item['image_path'] ?? ''));
-    $html = 'href="' . e($src) . '" data-lightbox data-caption="' . e((string) (($item['caption'] ?? '') !== '' ? $item['caption'] : ($item['title'] ?? ''))) . '"';
+    $caption = trim((string) (($item['caption'] ?? '') !== '' ? $item['caption'] : ($item['title'] ?? '')));
+    $html = 'href="' . e($src) . '" data-lightbox data-caption="' . e($caption) . '"';
+    $taken = trim((string) ($item['taken_on'] ?? ''));
+    if ($taken !== '') {
+        $html .= ' data-date="' . e(format_date($taken)) . '"';
+    }
     if ($includeCategory) {
         $html .= ' data-category="' . e((string) ($item['category'] ?? 'class')) . '"';
     }
@@ -169,23 +174,36 @@ function gallery_lightbox_attrs(array $item, bool $includeCategory = false): str
     return $html;
 }
 
-function gallery_photo_tile(array $item, bool $includeCategory = false): string
+function gallery_photo_tile(array $item, bool $includeCategory = false, bool $editorial = false): string
 {
     $id = (int) ($item['id'] ?? 0);
     if ($id < 1 && trim((string) ($item['image_path'] ?? '')) === '') {
         return '';
     }
     $alt = (string) ($item['title'] ?? '');
-    return '<a ' . gallery_lightbox_attrs($item, $includeCategory) . '>'
-        . '<img src="' . e(gallery_photo_url($id, false, 'thumb')) . '" alt="' . e($alt) . '" loading="lazy" decoding="async">'
-        . '</a>';
+    $img = '<img src="' . e(gallery_photo_url($id, false, 'thumb')) . '" alt="' . e($alt) . '" loading="lazy" decoding="async">';
+    if (!$editorial) {
+        return '<a ' . gallery_lightbox_attrs($item, $includeCategory) . '>' . $img . '</a>';
+    }
+    $caption = trim((string) ($item['caption'] ?? ''));
+    $label = $caption !== '' ? $caption : $alt;
+    $date = trim((string) ($item['taken_on'] ?? ''));
+    $meta = '<span class="film-cap"><strong>' . e($label) . '</strong>';
+    if ($date !== '') {
+        $meta .= '<em>' . e(format_date($date)) . '</em>';
+    }
+    $meta .= '</span>';
+    return '<a class="film-shot" ' . gallery_lightbox_attrs($item, $includeCategory) . '>' . $img . $meta . '</a>';
 }
 
 /**
  * 4 rows × 3 columns (12 photos). Extra photos open in View more popup.
  */
-function gallery_grid_html(array $items, bool $includeCategory = false, int $previewLimit = 12): string
+function gallery_grid_html(array $items, bool $includeCategory = false, int $previewLimit = 12, bool $editorial = false): string
 {
+    if ($editorial) {
+        return gallery_editorial_html($items, $includeCategory);
+    }
     $tiles = [];
     foreach ($items as $item) {
         $tile = gallery_photo_tile($item, $includeCategory);
@@ -222,6 +240,44 @@ function gallery_grid_html(array $items, bool $includeCategory = false, int $pre
         $html .= '</div></div>';
     }
 
+    $html .= '</div>';
+    return $html;
+}
+
+function gallery_editorial_html(array $items, bool $includeCategory): string
+{
+    $pins = [];
+    $rest = [];
+    foreach ($items as $item) {
+        $tile = gallery_photo_tile($item, $includeCategory, true);
+        if ($tile === '') {
+            continue;
+        }
+        $spot = gallery_display_order($item);
+        if ($spot >= 1 && $spot <= 3) {
+            $pins[] = $tile;
+        } else {
+            $rest[] = $tile;
+        }
+    }
+    if ($pins === [] && $rest === []) {
+        return '';
+    }
+
+    $html = '<div class="gallery-grid-wrap film" data-gallery-grid data-download-label="' . e(t('gallery.download')) . '">';
+    if ($pins !== []) {
+        $solo = count($pins) === 1 ? ' is-solo' : '';
+        $html .= '<div class="film-feature' . $solo . '">';
+        $html .= $pins[0];
+        if (count($pins) > 1) {
+            $html .= '<div class="film-feature-side">' . implode('', array_slice($pins, 1)) . '</div>';
+        }
+        $html .= '</div>';
+    }
+    if ($rest !== []) {
+        $html .= '<div class="film-masonry">' . implode('', $rest) . '</div>';
+    }
+    $html .= '<p class="film-empty" hidden data-gallery-empty>' . e(t('gallery.empty_filter')) . '</p>';
     $html .= '</div>';
     return $html;
 }
