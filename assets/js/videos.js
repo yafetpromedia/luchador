@@ -14,6 +14,21 @@
         }, 2200);
     };
 
+    const fitPhone = () => {
+        const phone = root.querySelector('.phone-shell');
+        const macShell = root.querySelector('[data-mac-screen]');
+        const foot = root.querySelector('.mac-foot');
+        if (!phone) return;
+        if (window.innerWidth <= 980 || !macShell) {
+            phone.style.height = '';
+            return;
+        }
+        const height = macShell.getBoundingClientRect().height + (foot ? foot.getBoundingClientRect().height : 0);
+        phone.style.height = Math.max(280, Math.round(height)) + 'px';
+    };
+    fitPhone();
+    window.addEventListener('resize', fitPhone);
+
     const mac = root.querySelector('[data-mac]');
     if (mac) {
         const video = mac.querySelector('[data-mac-video]');

@@ -1,0 +1,5 @@
+Options -Indexes
+# Only the random film names are readable. Everything else in this folder stays blocked.
+<FilesMatch "^(?![a-f0-9]{32}\.mp4$).*">
+    Require all denied
+</FilesMatch>

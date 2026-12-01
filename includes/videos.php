@@ -169,6 +169,16 @@ function video_asset_url(int $id, string $part, string $kind = 'horizontal'): st
     return url('video-file.php?id=' . $id . '&kind=' . rawurlencode($kind) . '&part=' . rawurlencode($part));
 }
 
+/** Public films are served by the web server so playback is not fed through PHP. */
+function video_public_file_url(array $row): string
+{
+    $relative = str_replace('\\', '/', trim((string) ($row['video_path'] ?? '')));
+    if (preg_match('#^uploads/video-files/[a-f0-9]{32}\.mp4$#', $relative)) {
+        return url($relative);
+    }
+    return video_asset_url((int) ($row['id'] ?? 0), 'file');
+}
+
 function video_safe_file(string $relative, string $folder): ?string
 {
     $relative = str_replace('\\', '/', trim($relative));
@@ -402,7 +412,7 @@ function videos_public_section(): void
                 <h3><?= e(t('videos.horizontal')) ?></h3>
                 <div class="mac-shell" data-mac-screen>
                     <div class="mac-display" tabindex="0">
-                        <video data-mac-video preload="metadata" playsinline<?php if (!empty($first['poster_path'])): ?> poster="<?= e(video_asset_url((int) $first['id'], 'image')) ?>"<?php endif; ?> src="<?= e(video_asset_url((int) $first['id'], 'file')) ?>"></video>
+                        <video data-mac-video preload="auto" playsinline<?php if (!empty($first['poster_path'])): ?> poster="<?= e(video_asset_url((int) $first['id'], 'image')) ?>"<?php endif; ?> src="<?= e(video_public_file_url($first)) ?>"></video>
                         <p class="mac-veil" data-mac-loading hidden><?= e(t('videos.loading')) ?></p>
                         <p class="mac-veil mac-error" data-mac-error hidden><?= e(t('videos.unavailable')) ?></p>
                         <button type="button" class="mac-play" data-mac-play data-play="<?= e(t('videos.play')) ?>" data-pause="<?= e(t('videos.pause')) ?>" aria-label="<?= e(t('videos.play')) ?>"><span class="mac-icon mac-icon-play" aria-hidden="true"></span><span class="mac-icon mac-icon-pause" aria-hidden="true"></span></button>
@@ -432,7 +442,7 @@ function videos_public_section(): void
                         $duration = format_video_duration(isset($film['duration_seconds']) ? (int) $film['duration_seconds'] : null);
                     ?>
                     <li>
-                        <button type="button" class="mac-item<?= $i === 0 ? ' is-active' : '' ?>" data-mac-item data-src="<?= e(video_asset_url((int) $film['id'], 'file')) ?>" data-poster="<?= e(!empty($film['poster_path']) ? video_asset_url((int) $film['id'], 'image') : '') ?>" data-title="<?= e((string) $film['title']) ?>" data-description="<?= e((string) ($film['description'] ?? '')) ?>" data-meta="<?= e(trim($cat . ($duration !== '' ? ' · ' . $duration : ''))) ?>">
+                        <button type="button" class="mac-item<?= $i === 0 ? ' is-active' : '' ?>" data-mac-item data-src="<?= e(video_public_file_url($film)) ?>" data-poster="<?= e(!empty($film['poster_path']) ? video_asset_url((int) $film['id'], 'image') : '') ?>" data-title="<?= e((string) $film['title']) ?>" data-description="<?= e((string) ($film['description'] ?? '')) ?>" data-meta="<?= e(trim($cat . ($duration !== '' ? ' · ' . $duration : ''))) ?>">
                             <?php if (!empty($film['poster_path'])): ?>
                                 <img src="<?= e(video_asset_url((int) $film['id'], 'image')) ?>" alt="" loading="lazy" decoding="async">
                             <?php else: ?>
@@ -482,6 +492,7 @@ function videos_public_section(): void
                     <div class="phone-screen is-playing" data-phone-screen>
                         <iframe data-tiktok-frame title="<?= e(t('videos.tiktok_title', ['user' => $active['username']])) ?>" src="<?= e($active['embed']) ?>" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
                         <div class="phone-island" aria-hidden="true"></div>
+                        <span class="tiktok-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.4 3.2c.5 2.6 1.9 4.4 4.4 4.9v2.7a7 7 0 0 1-4.3-1.4v6.4a5.5 5.5 0 1 1-5.5-5.5c.3 0 .7 0 1 .1v2.7a2.8 2.8 0 1 0 2 2.7V3.2h2.4z"/></svg></span>
                         <div class="phone-status" aria-hidden="true">
                             <span data-phone-time>9:41</span>
                             <span class="phone-glyphs">

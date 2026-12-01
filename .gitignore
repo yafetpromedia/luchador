@@ -4,6 +4,8 @@ logs/*
 uploads/**/*
 !uploads/**/.gitkeep
 !uploads/.htaccess
+!uploads/video-files/
+!uploads/video-files/.htaccess
 *.log
 .DS_Store
 Thumbs.db
